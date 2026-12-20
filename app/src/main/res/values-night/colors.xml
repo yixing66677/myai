@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色主题 -->
+    <color name="primary">#4DA3FF</color>
+    <color name="primary_dark">#2B7FDB</color>
+    <color name="primary_light">#1A3A5C</color>
+
+    <color name="chat_bg">#1E1E1E</color>
+    <color name="user_bubble">#0060C0</color>
+    <color name="user_text">#FFFFFF</color>
+    <color name="ai_bubble">#2C2C2E</color>
+    <color name="ai_border">#3A3A3C</color>
+    <color name="ai_text">#E5E5E5</color>
+    <color name="time_color">#8E8E93</color>
+    <color name="note_bg">#2C2C2E</color>
+    <color name="note_text">#8E8E93</color>
+    <color name="err_text">#FF6B6B</color>
+    <color name="conn_ok">#66D466</color>
+    <color name="conn_fail">#FF6B6B</color>
+    <color name="action_color">#8E8E93</color>
+
+    <color name="reason_bg">#252527</color>
+    <color name="reason_accent">#4A4A4E</color>
+    <color name="reason_text">#A0A0A5</color>
+    <color name="reason_header">#98989D</color>
+
+    <color name="code_bg">#1A1A1C</color>
+    <color name="code_header_bg">#252527</color>
+    <color name="code_border">#3A3A3C</color>
+    <color name="code_fg">#E5E5E5</color>
+    <color name="code_lang">#8E8E93</color>
+
+    <color name="sidebar_bg">#1C1C1E</color>
+    <color name="surface">#2C2C2E</color>
+    <color name="chip_bg">#3A3A3C</color>
+    <color name="chip_text">#D1D1D6</color>
+    <color name="input_bg">#2C2C2E</color>
+    <color name="divider">#3A3A3C</color>
+    <color name="text_primary">#E5E5E5</color>
+    <color name="text_secondary">#A0A0A5</color>
+    <color name="text_hint">#6E6E73</color>
+    <color name="highlight">#4DA3FF</color>
+    <color name="flash">#5A4DA3FF</color>
+    <color name="danger">#FF6B6B</color>
+    <color name="success">#66D466</color>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 知识库面板：从右上角「⋮ → 知识库」打开（就放在「长期记忆」下面一项）。
+     列表用 RecyclerView + ItemTouchHelper 支持左滑删除；行内点击＝启用/取消。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="点击一条知识＝在本会话启用（左上角打勾，之后每条消息都会带上）；右侧「查看」可编辑内容；向左滑动露出红色删除按钮，点按钮后二次确认删除。勾选只对当前对话有效，换个对话要重新勾。"
+        android:textSize="12sp"
+        android:textColor="?android:attr/textColorSecondary" />
+
+    <Button
+        android:id="@+id/btnKbImport"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="导入知识（.txt / .md，同名覆盖）" />
+
+    <TextView
+        android:id="@+id/tvKbEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:gravity="center"
+        android:text="还没有知识，先导入一份 .txt 或 .md"
+        android:textSize="13sp"
+        android:textColor="?android:attr/textColorSecondary"
+        android:visibility="gone" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvKnowledge"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="6dp"
+        android:clipToPadding="false"
+        android:paddingBottom="8dp"
+        android:overScrollMode="never" />
+</LinearLayout>

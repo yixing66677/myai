@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 仅 Debug 包存在的诊断入口：渲染一份文档，把逐页图落到 App 外部目录，供 adb 取回比对。 -->
+        <activity
+            android:name=".DebugRenderActivity"
+            android:exported="true" />
+    </application>
+</manifest>

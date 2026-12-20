@@ -1,0 +1,38 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# ---- 构建产物与缓存（体积以 GB 计，绝不入库）----
+/app/build
+/app/.cxx
+/app/release
+/.kotlin
+
+# ---- 第三方源码树与工具（每个都是独立的大仓库，按需自行 clone）----
+# third_party/llama.cpp 只在交叉编译 native 二进制时才需要；
+# 成品 libllamaserver.so / libcloudflared.so 已随 app/src/main/jniLibs 分发。
+/third_party
+/dsh-Go-1.3.0
+
+# ---- 开发过程中的临时文件（截图/抓包/日志，与本项目源码无关）----
+/.scratch
+/*.png
+/*.xml
+/*.log
+/*.tgz
+
+# 开发过程日志
+/agent_log.txt
+/build_native.log

@@ -1,0 +1,38 @@
+<defs>
+  <path id="line-break" d="M0 0 4 2 6 8 2 10-1 6Z" fill="none" stroke="#e0ebf3" stroke-width="1"/>
+</defs>
+<g id="background">
+  <path fill="#277bc4" d="M0 0H1024V1024H0Z"/>
+</g>
+<g id="terminal-frame">
+  <path fill="#f8fafb" d="M221 0H781V655Q781 672 764 672H238Q221 672 221 655Z"/>
+  <path fill="none" stroke="#d5e4ee" stroke-width="1" d="M226 0V645Q226 660 240 660H759Q776 660 776 644V0"/>
+</g>
+<g id="terminal-outline">
+  <path d="M241 0H243V0H241Z" fill="none" stroke="#e3edf3" stroke-width="1"/>
+</g>
+<g id="terminal-title" font-size="16">
+  <text x="237" y="650" font-family="Arial, 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="27" font-weight="600" fill="#fbfcfd" data-ocr="Python">Python</text>
+</g>
+<g id="editor-symbol">
+  <path fill="#fff" d="M238 0H767Q775 0 775 7 775 15 767 15H238Q230 15 230 7 230 0 238 0Z"/>
+  <path fill="#2e80c6" d="M258 0H279V14H258ZM279 0H309V14H279ZM310 0H337V14H310ZM338 0H367V14H338ZM368 0H397V14H368Z"/>
+  <path d="M285 3 288 1 291 3V11L288 13 285 11ZM292 3 296-1 298 1V10L294 14 292 12ZM303 2 306 1 309 3 304 5 308 7V10L303 12 306 14 302 13V11L305 8 302 6Z" fill="#e8f3fc"/>
+  <path fill="#f9fcfd" d="M322 3H325V10H322ZM325 1H329L332 6 330 10 326 12H322V9H329V7H324Z"/>
+  <path fill="#e1eef6" d="M352 1H359Q368 1 368 8V13Q368 17 365 14V11H353V7L363 8Q362 4 357 4H350Z"/>
+  <path d="M371 2Q375-2 379 1 384 7 380 12L376 16H382V19H373Q369 19 371 15L376 8Q378 4 375 2 371 0 373 9V15Q373 16 375 15L379 14Q382 16 381 18 380 22 375 22 368 23 366 16V9Q366 6 371 2Z"/>
+  <path fill="#e5f2fa" d="M390 6 396 0H403L407 6Z"/>
+  <path d="M433 0H437L430 8H441V13L436 9 433 13 430 10Z"/>
+</g>
+<g id="terminal-filename" font-size="16">
+  <text x="420" y="19" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#2469ac" data-ocr="test.py">test.py</text>
+</g>
+<g id="terminal-tab-icons" fill="#f6faff">
+  <path d="M249 6 250 9 250 11 253 13 252 14 249 12 248 13 245 10Z"/>
+  <path d="M271 6 271 9Q274 12 270 13 266 13 267 11Z"/>
+  <path d="M295 5A4 4 0 1 1 295 13 4 4 0 1 1 295 5Z" fill="none" stroke="#e9f3fa" stroke-width="2"/>
+  <path fill="#3c78aa" d="M294 7H296V11H294ZM292 8H297V9H292Z"/>
+  <path d="M303 5H313V6L309 13H307ZM310 8 306 13H308L310 10V13H311L313 11 312 9V8Z"/>
+  <path d="M325 3 333 6 332 8 323 6ZM324 6 331 9 331 10 322 9Z"/>
+</g>
+</svg>

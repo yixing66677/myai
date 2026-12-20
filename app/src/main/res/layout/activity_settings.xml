@@ -1,0 +1,1335 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/settingsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/chat_bg"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/surface"
+        android:elevation="2dp"
+        app:navigationIcon="@drawable/ic_back"
+        app:title="模型与设置"
+        app:titleTextColor="@color/text_primary" />
+
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        app:tabGravity="fill"
+        app:tabIndicatorColor="@color/primary"
+        app:tabMode="fixed"
+        app:tabSelectedTextColor="@color/primary"
+        app:tabTextColor="@color/text_secondary" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- 模型配置页 -->
+        <ScrollView
+            android:id="@+id/scrollModel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="已保存的模型（点击选用，✕ 删除）"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvModels"
+                    android:layout_width="match_parent"
+                    android:layout_height="180dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_field"
+                    android:overScrollMode="ifContentScrolls" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAddModel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="新增模型" />
+
+                <!-- 不知道供应商有哪些模型时，用这个按 BaseURL 拉一遍全量列表 -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBrowseProviderModels"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="查看模型供应商的所有模型" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="编辑模型"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView style="@style/FieldLabel" android:text="@string/display_name" />
+                <EditText
+                    android:id="@+id/etDisplayName"
+                    style="@style/FieldInput"
+                    android:hint="例如：硅基流动 Qwen3"
+                    android:inputType="text" />
+
+                <TextView style="@style/FieldLabel" android:text="@string/model_id" />
+                <EditText
+                    android:id="@+id/etModelId"
+                    style="@style/FieldInput"
+                    android:hint="例如：Qwen/Qwen3-235B-A22B"
+                    android:inputType="text" />
+
+                <TextView style="@style/FieldLabel" android:text="@string/base_url" />
+                <EditText
+                    android:id="@+id/etBaseUrl"
+                    style="@style/FieldInput"
+                    android:hint="例：https://api.siliconflow.cn/v1"
+                    android:inputType="textUri" />
+
+                <TextView style="@style/FieldLabel" android:text="@string/api_key" />
+                <EditText
+                    android:id="@+id/etApiKey"
+                    style="@style/FieldInput"
+                    android:drawableEnd="@drawable/ic_eye_closed"
+                    android:hint="sk-…"
+                    android:inputType="textPassword" />
+
+                <TextView style="@style/FieldLabel" android:text="@string/context_window" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.example.myai.widget.TapOnlySpinner
+                        android:id="@+id/spnTier"
+                        android:layout_width="110dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_field" />
+
+                    <EditText
+                        android:id="@+id/etContextSize"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_field"
+                        android:inputType="number"
+                        android:minHeight="44dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="8192"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView style="@style/FieldLabel" android:text="输入上限（token，留空＝不限制）" />
+                <EditText
+                    android:id="@+id/etInputLimit"
+                    style="@style/FieldInput"
+                    android:hint="例如：200000；不填则沿用模型端默认"
+                    android:inputType="number" />
+
+                <TextView style="@style/FieldLabel" android:text="输出上限（token，留空＝不限制）" />
+                <EditText
+                    android:id="@+id/etOutputLimit"
+                    style="@style/FieldInput"
+                    android:hint="例如：4096；不填则沿用模型端默认"
+                    android:inputType="number" />
+
+                <TextView style="@style/FieldLabel" android:text="温度（0~2，越低越确定；自动操作建议 0.1~0.3）" />
+                <EditText
+                    android:id="@+id/etTemperature"
+                    style="@style/FieldInput"
+                    android:hint="例如：0.2；留空默认 0.7"
+                    android:inputType="numberDecimal" />
+
+                <TextView style="@style/FieldLabel" android:text="出现惩罚 presence_penalty（0＝默认，不发）" />
+                <EditText
+                    android:id="@+id/etPresencePenalty"
+                    style="@style/FieldInput"
+                    android:hint="例如：0.3；0 就是不额外压制，可填 -2~2"
+                    android:inputType="numberSigned|numberDecimal" />
+
+                <TextView style="@style/FieldLabel" android:text="频率惩罚 frequency_penalty（0＝默认，不发）" />
+                <EditText
+                    android:id="@+id/etFrequencyPenalty"
+                    style="@style/FieldInput"
+                    android:hint="例如：0.3；0 就是不额外压制，可填 -2~2"
+                    android:inputType="numberSigned|numberDecimal" />
+
+                <TextView style="@style/FieldLabel" android:text="@string/reasoning_effort" />
+                <com.example.myai.widget.TapOnlySpinner
+                    android:id="@+id/spnReasoning"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_field" />
+
+                <!-- 各家思考参数字段名、档位和视频内容块不同（都仍走 OpenAI 兼容地址）：收成一格下拉，说明写在每一档里 -->
+                <TextView
+                    style="@style/FieldLabel"
+                    android:text="思考参数与视频写法（选一家，就按那家的字段名和视频格式发；接口仍是 OpenAI 兼容）" />
+
+                <com.example.myai.widget.TapOnlySpinner
+                    android:id="@+id/spnStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_field" />
+
+                <!-- 只显当前所选那一档的说明，换档时跟着变 -->
+                <TextView
+                    android:id="@+id/tvStyleNow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <CheckBox
+                    android:id="@+id/cbVision"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/support_vision"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <CheckBox
+                    android:id="@+id/cbImageOutput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="支持图片生成（文生图）" />
+                <CheckBox
+                    android:id="@+id/cbImageToImage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="支持参考图片修正（图生图；不勾选则不能按图2/图3修改）" />
+                <CheckBox
+                    android:id="@+id/cbMultiReference"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="支持一次多张参考图（融合；只有百炼原生这类 content 数组接口有效）" />
+                <CheckBox
+                    android:id="@+id/cbVideoOutput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="支持视频生成（文生视频）" />
+                <CheckBox
+                    android:id="@+id/cbImageToVideo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="支持参考图片生成视频（图生视频）" />
+                <CheckBox
+                    android:id="@+id/cbAudioOutput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="支持音频生成（模型直接输出语音）" />
+                <CheckBox
+                    android:id="@+id/cbAudioInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="支持音频输入（听录音/音频文件）" />
+                <CheckBox
+                    android:id="@+id/cbVideoUnderstanding"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="支持理解视频（原生 video_url）" />
+                <CheckBox
+                    android:id="@+id/cbSupportsTools"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="支持工具调用（Function Call）；不勾选则聊天请求不发送 tools" />
+
+                <TextView
+                    android:id="@+id/tvMediaParamsHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="媒体生成参数"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView style="@style/FieldLabel" android:text="媒体接口地址（完整端点 URL，留空则用 BaseURL）" />
+                <EditText
+                    android:id="@+id/etMediaBaseUrl"
+                    style="@style/FieldInput"
+                    android:hint="如 https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+                    android:inputType="textUri" />
+
+                <TextView style="@style/FieldLabel" android:text="媒体接口类型（决定生图/生视频用哪套请求格式）" />
+                <com.example.myai.widget.TapOnlySpinner
+                    android:id="@+id/spnMediaApiStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_field" />
+                <TextView
+                    android:id="@+id/tvMediaApiStyleHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView style="@style/FieldLabel" android:text="图片尺寸（手填优先，如 1024*1024；留空=按下面的比例或模型默认）" />
+                <EditText
+                    android:id="@+id/etImageSize"
+                    style="@style/FieldInput"
+                    android:hint="例如：1024*1024"
+                    android:inputType="text" />
+
+                <TextView style="@style/FieldLabel" android:text="图片尺寸字段（非百炼接口发哪个字段）" />
+                <com.example.myai.widget.TapOnlySpinner
+                    android:id="@+id/spnImageSizeField"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_field" />
+                <TextView
+                    android:id="@+id/tvImageSizeFieldHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView style="@style/FieldLabel" android:text="图片比例（不选=不指定；选了自动换算成像素尺寸）" />
+                <com.example.myai.widget.TapOnlySpinner
+                    android:id="@+id/spnImageRatio"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_field" />
+                <TextView
+                    android:id="@+id/tvImageRatioHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <CheckBox
+                    android:id="@+id/cbPromptExtend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="图片提示词自动扩写（prompt_extend）"
+                    android:checked="true" />
+
+                <TextView style="@style/FieldLabel" android:text="视频分辨率" />
+                <com.example.myai.widget.TapOnlySpinner
+                    android:id="@+id/spnVideoResolution"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_field" />
+
+                <TextView style="@style/FieldLabel" android:text="视频画幅比例" />
+                <com.example.myai.widget.TapOnlySpinner
+                    android:id="@+id/spnVideoRatio"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_field" />
+
+                <TextView style="@style/FieldLabel" android:text="视频时长（秒）" />
+                <EditText
+                    android:id="@+id/etVideoDuration"
+                    style="@style/FieldInput"
+                    android:hint="例如：5"
+                    android:inputType="number"
+                    android:text="5" />
+                <TextView
+                    android:id="@+id/tvVideoHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+                <TextView style="@style/FieldLabel" android:text="音频音色（voice，如 alloy / echo / nova；留空默认 alloy）" />
+                <EditText
+                    android:id="@+id/etAudioVoice"
+                    style="@style/FieldInput"
+                    android:hint="alloy"
+                    android:inputType="text" />
+                <TextView style="@style/FieldLabel" android:text="音频格式（wav / mp3 / opus；留空默认 wav）" />
+                <EditText
+                    android:id="@+id/etAudioFormat"
+                    style="@style/FieldInput"
+                    android:hint="wav"
+                    android:inputType="text" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="模型1支持时优先处理，否则使用模型2。原生视频用 video_url 的 data:…;base64 URL 内嵌，Qwen 等按 base64 串限制为 10MB（等价原文件 7.5MB）；如供应商支持 https URL 走外部托管则只做业务大小保护，两种模式不混算。两者均不支持视频时才降级视觉抽帧（无音频）。\n多模态模型（如 qwen-image-2.1-pro）聊天走 BaseURL，图片/视频走「媒体接口地址」。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSaveModel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/save_model" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="点上方列表中的模型即进入编辑：保存只更新该模型，改显示名称/Model ID 也不会变成新模型。要加新模型请点「新增模型」清空后填写。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- 全局设置页 -->
+        <ScrollView
+            android:id="@+id/scrollGlobal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="24dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView style="@style/FieldLabel" android:text="模型1系统提示词（主对话模型）" />
+                <EditText
+                    android:id="@+id/etSystemPrompt1"
+                    style="@style/FieldInput"
+                    android:gravity="top"
+                    android:hint="例如：你是一个乐于助人的中文助手…"
+                    android:inputType="textMultiLine"
+                    android:minLines="6" />
+
+                <TextView style="@style/FieldLabel" android:text="模型2系统提示词（看图指令）" />
+                <EditText
+                    android:id="@+id/etSystemPrompt2"
+                    style="@style/FieldInput"
+                    android:gravity="top"
+                    android:hint="例如：请详细描述图片全部内容（文字、表格、图表、数据与布局）…"
+                    android:inputType="textMultiLine"
+                    android:minLines="4" />
+
+                <TextView style="@style/FieldLabel" android:text="自动操作系统提示词（仅用于自动任务，作为自动任务的系统提示词）" />
+                <EditText
+                    android:id="@+id/etSystemPromptAgent"
+                    style="@style/FieldInput"
+                    android:gravity="top"
+                    android:hint="例如：优先用 open_app 打开应用；遇到不确定先截图观察；不要反复点同一按钮…"
+                    android:inputType="textMultiLine"
+                    android:minLines="5" />
+
+                <CheckBox
+                    android:id="@+id/cbAgentNormCoord"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="自动任务：模型输出 0~1000 归一化坐标（勾选后按屏幕分辨率换算；不勾=真实像素，适合 GLM 等）"
+                    android:textSize="13sp" />
+
+                <TextView style="@style/FieldLabel" android:text="联网搜索（为不支持联网的本地模型补充在线搜索结果；两个开关互斥，一次最多只能启用一个）" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <CheckBox
+                        android:id="@+id/cbWebSearchBaidu"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="百度千帆"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <EditText
+                        android:id="@+id/etWebSearchBaiduApi"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_field"
+                        android:hint="API 地址（留空即可：填了模型名走智能搜索生成，模型名留空走普通网页搜索）"
+                        android:inputType="textUri"
+                        android:minHeight="44dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/etWebSearchBaiduKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="百度千帆 ApiKey（应用接入 API Key，Bearer 鉴权，必需）"
+                    android:drawableEnd="@drawable/ic_eye_closed"
+                    android:inputType="textPassword"
+                    android:minHeight="44dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/etWebSearchBaiduModel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="百度模型名（填=智能搜索生成，调大模型；留空=普通网页搜索，不调大模型，推荐）"
+                    android:inputType="text"
+                    android:minHeight="44dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/etWebSearchBaiduCount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="返回条数（top_k，1-50，默认 5）"
+                    android:inputType="number"
+                    android:minHeight="44dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <CheckBox
+                        android:id="@+id/cbWebSearchVolc"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="火山豆包"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <EditText
+                        android:id="@+id/etWebSearchVolcApi"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_field"
+                        android:hint="API 地址（留空默认 https://open.feedcoopapi.com/search_api/web_search）"
+                        android:inputType="textUri"
+                        android:minHeight="44dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/etWebSearchVolcKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="火山豆包 搜索 ApiKey（Bearer 鉴权，必需）"
+                    android:drawableEnd="@drawable/ic_eye_closed"
+                    android:inputType="textPassword"
+                    android:minHeight="44dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/etWebSearchVolcMaxSnippet"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="单个摘要片段最大 tokens（MaxSnippetLength，>0 生效，最大 3000，默认 500）"
+                    android:inputType="number"
+                    android:minHeight="44dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/etWebSearchVolcCount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="返回条数（Count，1-20，默认 5）"
+                    android:inputType="number"
+                    android:minHeight="44dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <TextView style="@style/FieldLabel" android:text="主题" />
+                <com.example.myai.widget.TapOnlySpinner
+                    android:id="@+id/spTheme"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:minHeight="44dp" />
+
+                <TextView style="@style/FieldLabel" android:text="@string/proxy" />
+                <EditText
+                    android:id="@+id/etProxy"
+                    style="@style/FieldInput"
+                    android:hint="http://127.0.0.1:7890"
+                    android:inputType="textUri" />
+
+                <TextView style="@style/FieldLabel" android:text="气泡折叠行数（0 = 全部显示，超过 N 行时点左上角三角展开/收起）" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etUserBubbleLines"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_field"
+                        android:hint="用户气泡行数"
+                        android:inputType="number"
+                        android:minHeight="44dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <EditText
+                        android:id="@+id/etAiBubbleLines"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_field"
+                        android:hint="AI 气泡行数"
+                        android:inputType="number"
+                        android:minHeight="44dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView style="@style/FieldLabel" android:text="代码块显示行数（特殊窗口默认显示行数，超出淡出并显示「查看完整内容」；0 = 全部显示，默认 17）" />
+                <EditText
+                    android:id="@+id/etCodeBlockLines"
+                    style="@style/FieldInput"
+                    android:hint="17"
+                    android:inputType="number" />
+
+                <CheckBox
+                    android:id="@+id/cbAiCollapseWhenDone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="AI 生成中也实时折叠（默认关闭：生成中不折叠，避免底部抖动；仅折叠已完成的回复）"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSaveGlobal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/save_global" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="模型1提示词随每次对话发送；模型2提示词作为看图指令；代理留空则直连。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- 高级功能页：后台保活 + 内置 ADB -->
+        <ScrollView
+            android:id="@+id/scrollAdvanced"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="24dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:text="后台保活 / 电池优化（切到后台不被系统杀掉、断网）" />
+
+                <TextView
+                    android:id="@+id/tvKeepVendor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKeepBattery"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="省电策略 / 允许后台高耗电" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKeepAutostart"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="自启动管理" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKeepDetails"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="打开系统应用详情页" />
+
+                <TextView
+                    android:id="@+id/tvKeepHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="内置 ADB（无线调试）" />
+
+                <CheckBox
+                    android:id="@+id/cbAdbEnabled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="启用 ADB 技能（模型可执行 adb_shell；须先完成配对与连接）"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvAdbStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="ADB 命令输出上限（KB，1~256，默认 16）" />
+
+                <EditText
+                    android:id="@+id/etAdbOutputLimitKb"
+                    style="@style/FieldInput"
+                    android:hint="例如：16；输出超过后会标记 truncated=true"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="MCP 工具结果输出上限（字符，1000~64000，默认 24000）" />
+
+                <EditText
+                    android:id="@+id/etMcpOutputLimitChars"
+                    style="@style/FieldInput"
+                    android:hint="例如：24000；单条 MCP 工具结果返回给模型的字符数上限"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="文本附件整篇进对话的字符上限（1000~20000000，默认 200000）" />
+
+                <EditText
+                    android:id="@+id/etAttachInlineChars"
+                    style="@style/FieldInput"
+                    android:hint="超过就不整篇发给模型，改成存进「对话产物」让模型按行读/改；作文这类大文件可调大"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="单个对话产物正文上限（字符，10000~200000000，默认 20000000）" />
+
+                <EditText
+                    android:id="@+id/etArtifactMaxChars"
+                    style="@style/FieldInput"
+                    android:hint="例如：20000000；正文存独立文件，一般碰不到，防手滑用"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="产物单次读取/搜索上限（行数，50~20000，默认 2000）" />
+
+                <EditText
+                    android:id="@+id/etArtifactReadLines"
+                    style="@style/FieldInput"
+                    android:hint="例如：2000；模型一次最多读多少行、搜多少条命中；调大更省来回但更费 token"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="批量替换单次命中上限（处，10~100000，默认 200）" />
+
+                <EditText
+                    android:id="@+id/etArtifactSubMax"
+                    style="@style/FieldInput"
+                    android:hint="例如：200；一次批量替换最多改多少处，超了就让模型把 find 写长一点"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="批量替换的确认阈值（处，1~100000，默认 50）" />
+
+                <EditText
+                    android:id="@+id/etArtifactSubConfirm"
+                    style="@style/FieldInput"
+                    android:hint="例如：50；模型没写 expect 时要改超过这么多处，就先不落盘、让它确认一次"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="对话产物条数上限（20~5000，默认 300）" />
+
+                <EditText
+                    android:id="@+id/etArtifactMaxCount"
+                    style="@style/FieldInput"
+                    android:hint="例如：300；超了先淘汰最旧的自动收集产物"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="工具参数上限（字符，8192~20000000，默认 200000）" />
+
+                <EditText
+                    android:id="@+id/etToolArgsMaxChars"
+                    style="@style/FieldInput"
+                    android:hint="例如：200000；模型一次工具调用最多能带多少字符，太小会让整篇重写文件报「参数过长」"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="浏览器 resolve 最多解析成真实地址的链接数（条，1~20，默认 6）" />
+
+                <EditText
+                    android:id="@+id/etBrowserResolveMax"
+                    style="@style/FieldInput"
+                    android:hint="例如：6；仅 links=resolve 时生效，换不开的链接仍保留原跳转壳"
+                    android:inputType="number" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAdbPair"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="显示配对通知栏（在通知里点「配对」输入）" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAdbWireless"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="打开无线调试设置" />
+
+                <TextView
+                    android:id="@+id/tvAdbHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="步骤：①开发者选项→打开「无线调试」②「使用配对码配对设备」→记下 IP:端口 和 6 位码，点上面按钮后在通知栏「配对」里输入“IP:配对端口 配对码”③回到无线调试页看连接端口，通知栏「连接」输入“IP:连接端口”④连接成功后让模型执行 adb 命令即可。需 Android 11+ 且与手机同一 WiFi。重启后端口会变、需重连。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp"
+                    android:text="录音参数（语音输入）"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="录音采样率（16000 = 识别够用且体积小；44100 = 音质更好但文件约 2.8 倍）" />
+
+                <Spinner
+                    android:id="@+id/spnAudioSampleRate"
+                    style="@style/FieldInput" />
+
+                <CheckBox
+                    android:id="@+id/cbAudioNoiseSuppress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="录音降噪（回声消除 + 噪声抑制 + 自动增益，嘈杂环境建议开）" />
+
+                <TextView
+                    android:id="@+id/tvAudioRecordHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="关闭降噪会录进环境噪声和回声，麦克风离得远时识别更差。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="Agent 每步工具调用上限" />
+
+                <EditText
+                    android:id="@+id/etAgentToolCallsPerStep"
+                    style="@style/FieldInput"
+                    android:hint="例如：16（1~64）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="一轮回复里模型最多可以连续调用多少个工具（含子助手任务数等）。数值越大越灵活但更耗额度、更易失控；默认 16。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="工具最大并发数（同时跑几个）" />
+
+                <EditText
+                    android:id="@+id/etAgentToolConcurrency"
+                    style="@style/FieldInput"
+                    android:hint="例如：4（1~8）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="一轮里「互不干扰」的工具（联网搜索、计算、子助手、生成图片等）最多同时执行几个。设备操作类（ADB 点按、无障碍自动操作、打开应用、图生视频）、MCP 工具、图片混淆始终串行，以免抢屏幕或抢同一个 MCP 会话。默认 4。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="工具续答时回传上一步思考" />
+
+                <CheckBox
+                    android:id="@+id/cbAgentPreserveThinking"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="开启后，模型调用工具拿到结果、继续回答时，会把上一步的思考并入对话回传给模型阅读，让它接着想而不是从头重推（对 Qwen 等只认正文的接口尤其有用）。代价：上下文更长、更费 token，且个别模型可能复述这段思考。默认关闭。"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="文档转图片的页数上限" />
+
+                <EditText
+                    android:id="@+id/etDocPageLimit"
+                    style="@style/FieldInput"
+                    android:hint="例如：30（1~100）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="发给模型前，本机把 docx/doc/ppt/pptx/pdf 逐页转成图片，每份文档最多转这么多页（超出的页只保留文字）。默认 30。页数越多越慢，且单条消息的图片体积有上限，可能更早被截断。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="视频降级抽帧数量上限" />
+
+                <EditText
+                    android:id="@+id/etVideoFrameCount"
+                    style="@style/FieldInput"
+                    android:hint="例如：8（1~30）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="仅模型不支持原生视频、或所选写法走抽帧降级时生效；原生视频上传不抽帧。默认 8 张，调大后请求图片体积和耗时都会增加。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="视频降级抽帧间隔（秒）" />
+
+                <EditText
+                    android:id="@+id/etVideoFrameIntervalSec"
+                    style="@style/FieldInput"
+                    android:hint="0（0=均匀分布；0.1~60=固定间隔）"
+                    android:inputType="numberDecimal" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="0 表示按上面的张数在整段视频里均匀取帧；填 0.1~60 的小数表示每隔 N 秒左右取一张，超过数量上限时只保留前面的帧。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="浏览附件的预览页数上限" />
+
+                <EditText
+                    android:id="@+id/etPreviewPageLimit"
+                    style="@style/FieldInput"
+                    android:hint="例如：60（1~300）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="浏览器「浏览附件」里人工预览 docx/doc/ppt/pptx/pdf 时，最多排多少页。只影响你自己看，不影响发给模型的页数（那个由上面一项控制）。默认 60。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="表格工作表数量上限" />
+
+                <EditText
+                    android:id="@+id/etSheetLimit"
+                    style="@style/FieldInput"
+                    android:hint="例如：40（1~200）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="xls/xlsx 最多解析多少个工作表，超出的工作表不展开。表格没有页数概念；内嵌图片不设固定张数上限，受单条消息的图片体积预算约束。默认 40。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="单条消息图片体积预算（MB）" />
+
+                <EditText
+                    android:id="@+id/etImageBudgetMb"
+                    style="@style/FieldInput"
+                    android:hint="例如：8（1~15）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="一条消息里附件图片（文档页图、表格内嵌图）的原始字节预算，超出就少带几张并在提示里写明。调太大可能超过接口的请求体积限制；调太小图片会被更早丢掉。默认 8。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="图表数据点数上限" />
+
+                <EditText
+                    android:id="@+id/etChartPoints"
+                    style="@style/FieldInput"
+                    android:hint="例如：60（10~200）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="图表摘要（xlsx 与 docx 内嵌图表）时，每个系列最多摘多少个数据点。点越多数据越细，占的 token 也越多。默认 60。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="图表摘要文字长度（字符）" />
+
+                <EditText
+                    android:id="@+id/etChartTextChars"
+                    style="@style/FieldInput"
+                    android:hint="例如：8000（1000~32000）"
+                    android:inputType="number" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="一份附件里所有图表摘出来的文字总长度上限（xlsx 与 docx 内嵌图表共用）。默认 8000 字符；调太大会增加内存和 token，一般不用动。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="用电脑 LibreOffice 排版文档" />
+
+                <CheckBox
+                    android:id="@+id/cbLoRemote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="打开后，doc/docx/ppt/pptx 发给局域网电脑上的 LibreOffice 排版，手机把回传的 PDF 逐页出图（版面由 LibreOffice 决定，图表/EMF/合并表格这些本机画不准的它会画）。电脑没开机、服务没起来或超时，自动退回本机原生渲染并在提示里写明。默认关闭。"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="电脑地址（IP:端口）" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etLoRemoteAddr"
+                        style="@style/FieldInput"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:hint="例如：192.168.1.55:8765"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnLoRemoteTest"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="测试" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvLoRemoteState"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="局域网 API 接口" />
+
+                <CheckBox
+                    android:id="@+id/cbLanApi"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="开关：同一 WiFi 下的电脑或手机，用 OpenAI 兼容接口调用本机模型。本地模型没启动时返回 503，不会自动拉起；云端模型用本机保存的密钥转发，注意消耗你自己的额度。默认关闭。"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="端口（1024~65535）" />
+
+                <EditText
+                    android:id="@+id/etLanApiPort"
+                    style="@style/FieldInput"
+                    android:hint="例如：18080"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="8dp"
+                    android:text="访问密钥" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etLanApiKey"
+                        style="@style/FieldInput"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:hint="留空保存时自动生成"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnLanApiKeyNew"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="换一个" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnLanApiKeyCopy"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="复制" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvLanApiState"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="内网穿透（公网也能连）" />
+
+                <EditText
+                    android:id="@+id/etTunnelToken"
+                    style="@style/FieldInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="隧道 Token（留空＝免登录的快速隧道）"
+                    android:inputType="text"
+                    android:maxLines="1" />
+
+                <EditText
+                    android:id="@+id/etTunnelHost"
+                    style="@style/FieldInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="可选：隧道绑的域名（填了才帮你拼地址）"
+                    android:inputType="textUri"
+                    android:maxLines="1" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTunnel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="开启内网穿透" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTunnelCopy"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="复制地址" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvTunnelState"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
+                    android:text="安全模式" />
+
+                <CheckBox
+                    android:id="@+id/cbSecurityMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="开启后整个 App 禁止截屏/录屏：截图会被系统拦下并提示「由于该应用限制，涉及隐私/版权的界面不允许截屏」，退出后多任务卡片也变成白板，不会露出聊天内容。默认关闭。"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="注意：开启后，App 自己的截屏搜索（屏幕提问）、滚动截图、以及从本 App 页面直接分享截图都会被系统一并拦住；要看别人的屏幕内容请先关掉它。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSaveAdvanced"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="保存高级设置" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+</LinearLayout>

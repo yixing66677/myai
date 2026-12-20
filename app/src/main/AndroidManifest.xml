@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 自动操作 agent：读取/遍历已安装应用以按名称启动，悬浮控制窗 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 自动备份：仅 Android 9 及以下写公共 Download/myai 需此权限；10+ 走 MediaStore 免权限，故 maxSdkVersion=28 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- 终端的 //grant：App 身份要读写 /storage 全盘需要「所有文件访问」授权；缺这条，授权页里不显示本应用 -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <!-- 拍照/扫一扫：App 内自建相机预览与拍摄需要 CAMERA；required=false 让无摄像头设备也能装 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 语音输入：录音直接给能听音频的模型 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!-- Android 11+ 包可见性：声明后才能绑定系统 TTS 引擎，否则 speak() 静默失败不出声 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- open_app 技能：按名称/包名启动已装应用，需要枚举可启动(LAUNCHER)应用 -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".App"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/Theme.我的AI">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 接收别的 App 分享来的文本 / 图片 / 文件：文本进输入框，文件走附件解析，都不自动发送 -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".SearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".FavoritesActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ArchiveActivity"
+            android:exported="false" />
+        <!-- 本地模型：GGUF 导入 / 列表 / 右滑删除 -->
+        <activity
+            android:name=".LocalModelActivity"
+            android:exported="false" />
+        <!-- 屏幕提问：全屏截图 + 圈选/拉框 + 底部提问输入条 -->
+        <activity
+            android:name=".ScreenAskActivity"
+            android:exported="false"
+            android:theme="@style/Theme.我的AI"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".BrowserActivity"
+            android:exported="false"
+            android:label="浏览器"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- 浏览器设置：UA / 页面缩放 / 字体大小 -->
+        <activity
+            android:name=".BrowserSettingsActivity"
+            android:exported="false"
+            android:label="浏览器设置"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- 拍照 / 录像：App 内自建相机界面，竖屏锁死避免旋转重建导致预览断裂 -->
+        <activity
+            android:name=".CameraActivity"
+            android:exported="false"
+            android:label="拍照"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.我的AI.相机"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+        <!-- 扫一扫：只做识码（二维码/条码），无识物识字文档翻译 -->
+        <activity
+            android:name=".ScanActivity"
+            android:exported="false"
+            android:label="扫一扫"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.我的AI.相机"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+        <!-- 供应商模型列表：按 BaseURL 拉全量模型名，方便复制 -->
+        <activity
+            android:name=".ModelListActivity"
+            android:exported="false"
+            android:label="供应商模型列表"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.ImageViewerActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+        <activity
+            android:name=".AttachmentTextEditorActivity"
+            android:exported="false"
+            android:label="正文"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- 对话产物：模型产出的 txt/html 列表、正文查看、一次改动的红删绿增 -->
+        <activity
+            android:name=".ArtifactListActivity"
+            android:exported="false"
+            android:label="对话产物" />
+        <activity
+            android:name=".ArtifactViewActivity"
+            android:exported="false"
+            android:label="产物正文" />
+        <activity
+            android:name=".ArtifactDiffActivity"
+            android:exported="false"
+            android:label="改动" />
+        <activity
+            android:name=".TerminalActivity"
+            android:exported="false"
+            android:label="终端"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".agent.AgentActivity"
+            android:exported="false"
+            android:label="自动操作"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".SkillsActivity"
+            android:exported="false"
+            android:label="技能" />
+        <activity
+            android:name=".McpActivity"
+            android:exported="false"
+            android:label="MCP 服务器"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".TempSettingsActivity"
+            android:exported="false"
+            android:label="临时设置"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".PlayerActivity"
+            android:exported="false"
+            android:label="音频播放器"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 无障碍自动操作服务：由系统绑定，用户手动在无障碍设置里开启 -->
+        <service
+            android:name=".agent.AutoAgentService"
+            android:exported="false"
+            android:label="@string/agent_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <service
+            android:name=".net.NetworkKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Maintain network connection during AI streaming responses" />
+        </service>
+
+        <!-- 屏幕提问悬浮球：前台服务常驻，点球弹出圈选/拉框/全屏/AI 搜题 -->
+        <service
+            android:name=".FloatingBallService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection">
+        </service>
+
+        <!-- 内网穿透：前台服务吊住 cloudflared 子进程，App 退到后台隧道也不断 -->
+        <service
+            android:name=".TunnelService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Expose the on-device LAN API gateway to the internet through a Cloudflare quick tunnel" />
+        </service>
+
+        <!-- 内置 ADB（无线调试）前台服务：常驻通知 + RemoteInput 配对/连接 -->
+        <service
+            android:name=".adb.AdbPairingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Maintain an ADB wireless-debugging connection to this device" />
+        </service>
+        <receiver
+            android:name=".adb.AdbReceiver"
+            android:exported="false" />
+    </application>
+
+</manifest>

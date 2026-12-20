@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="12dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="2dp">
+
+    <TextView
+        android:id="@+id/tvTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/time_color"
+        android:textSize="11sp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- 气泡宽度固定为父宽 92%，不再用 layout_constraintWidth_max="wrap"：
+         后者在流式追加子 View 时 ConstraintLayout 会缓存 wrap_content 测量，
+         导致后续思考/工具/正文块被挤在首行宽度里、不重绘；
+         展开/收起触发 requestLayout 才恢复，正是用户反馈的现象。 -->
+    <com.example.myai.widget.CollapseLinearLayout
+        android:id="@+id/bubble"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_bubble_ai"
+        android:orientation="vertical"
+        android:padding="12dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tvTime"
+        app:layout_constraintWidth_percent="0.92">
+
+        <TextView
+            android:id="@+id/tvAiCollapse"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:paddingStart="2dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:text="▸"
+            android:textColor="@color/reason_header"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvReasonHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:paddingTop="2dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/reason_header"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/reasoningContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_reasoning"
+            android:orientation="vertical"
+            android:padding="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvReasoning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/reason_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/llContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </com.example.myai.widget.CollapseLinearLayout>
+
+    <LinearLayout
+        android:id="@+id/actions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        app:layout_constraintStart_toStartOf="@id/bubble"
+        app:layout_constraintTop_toBottomOf="@id/bubble">
+
+        <ImageView
+            android:id="@+id/btnRegen"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="重新生成"
+            android:padding="4dp"
+            android:src="@drawable/ic_regen"
+            app:tint="@color/action_color" />
+
+        <TextView
+            android:id="@+id/btnCopy"
+            style="@style/BubbleAction"
+            android:text="@string/copy" />
+
+        <TextView
+            android:id="@+id/btnApply"
+            style="@style/BubbleAction"
+            android:text="@string/apply_to_file" />
+
+        <TextView
+            android:id="@+id/btnDelete"
+            style="@style/BubbleAction"
+            android:text="@string/delete" />
+
+        <TextView
+            android:id="@+id/btnSpeak"
+            style="@style/BubbleAction"
+            android:text="@string/speak" />
+    </LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 长期记忆（RAG）演示面板：从右上角「⋮ → 长期记忆」打开。
+     用于演示 saveChatMemory / searchMemory / clearSessionMemory，
+     并展示如何把召回的记忆片段拼进送给大模型的 prompt。 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/tvMemorySession"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="当前会话：—"
+            android:textSize="13sp"
+            android:textColor="#666666" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="把本会话较早的对话存入向量记忆库，提问时按需召回；命中的片段会写成一个真实附件文件（.md），随本轮提问一起发给模型（不写进系统提示词）。"
+            android:textSize="12sp" />
+
+        <Switch
+            android:id="@+id/swMemoryEnabled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="启用长期记忆（发消息时自动召回）"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="每次自动召回几条（1~10）"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/etMemoryTopK"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:hint="默认 3 条；填好后点下面「保存配置」生效"
+            android:inputType="number"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnMemorySave"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="存入当前对话到记忆库" />
+
+        <EditText
+            android:id="@+id/etMemoryMaxChars"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="入库字数上限（默认 500）"
+            android:inputType="number"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/etMemoryQuery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="输入要检索的问题…"
+            android:inputType="text"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/etMemoryMinScore"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="阈值（默认 0.6；纯余弦：原文自查≈1.0，无关通常＜0.5）"
+            android:inputType="numberDecimal"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnMemorySearch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="检索记忆" />
+
+        <Button
+            android:id="@+id/btnMemorySaveConfig"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="保存配置（用于发消息自动召回）" />
+
+        <TextView
+            android:id="@+id/tvMemoryResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textIsSelectable="true"
+            android:text="（尚无结果）"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnMemoryClear"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="清空本会话记忆" />
+    </LinearLayout>
+</ScrollView>

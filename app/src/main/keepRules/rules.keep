@@ -1,0 +1,142 @@
+# =====================================================================
+# 我的AI —— release R8 keep 规则
+# AGP 9.3+ 会自动合并 src/main/keepRules 下所有 .keep 文件传给 R8。
+# optimization { enable = true } 已同时启用：代码裁剪 + 混淆 + 优化 +
+# 优化型资源压缩，并自动包含 Android 平台默认规则（等效
+# proguard-android-optimize.txt），此处无需重复。
+# =====================================================================
+
+# ---- 崩溃堆栈回追：保留源文件名与行号 ----
+# 混淆后崩溃日志可用 build/outputs/mapping/release/mapping.txt 还原
+# （Android Studio Logcat 也会自动 retrace）。
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# ---- 应用自身代码 ----
+# Activity 由 manifest 入口自动 keep；数据模型用 org.json 手动序列化（无反射）、
+# ViewBinding 直接引用、枚举按名称字符串比较而非 valueOf，
+# 因此 com.example.myai.** 无需额外 keep，可被完整混淆/优化。
+
+# ---- WebView JS 桥（DocRenderer 的 AndroidDoc）----
+# 原生侧靠反射按方法名调用 @JavascriptInterface 方法，改名后 JS 调用直接抛异常，
+# 表现为「本机转图片一页都没出」却看不出原因，必须 keep 方法名。
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# ---- PDFBox-Android + FontBox ----
+# 内部大量反射：字体提供器、COS 对象模型、滤镜/编码加载、资源初始化。
+# R8 full mode 下裁剪或改名会直接导致 PDF 解析/渲染崩溃，整库保留。
+-keep class com.tom_roush.pdfbox.** { *; }
+-keep class com.tom_roush.fontbox.** { *; }
+-keep class org.apache.pdfbox.** { *; }
+-keep class org.apache.fontbox.** { *; }
+-dontwarn com.tom_roush.pdfbox.**
+-dontwarn com.tom_roush.fontbox.**
+-dontwarn org.apache.pdfbox.**
+-dontwarn org.apache.fontbox.**
+-dontwarn org.apache.commons.logging.**
+-dontwarn java.awt.**
+-dontwarn javax.imageio.**
+-dontwarn javax.naming.**
+
+# ---- ML Kit 离线 OCR（text-recognition-chinese，模型随 APK 打包）----
+# 原生 pipeline 通过反射加载 bundled 模型与内部实现类，整库保留。
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.mlkit.**
+-keep class com.google.android.gms.internal.mlkit_vision** { *; }
+-dontwarn com.google.android.gms.internal.mlkit_vision**
+# Tasks.await 依赖的 play-services-tasks / basement
+-keep class com.google.android.gms.tasks.** { *; }
+-dontwarn com.google.android.gms.tasks.**
+-dontwarn com.google.android.gms.common.**
+-dontwarn com.google.android.gms.security.**
+
+# ---- OkHttp / Okio（SSE 流式 + HTTP 代理）----
+# AAR 自带 consumer 规则；这里仅压制未打包的可选 TLS 提供器警告。
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
+# ---- EdgeVDB（端侧向量数据库，JNI + 反射加载原生库）----
+# 通过 JNI 调用 native 方法、反射加载内部类；R8 裁剪/改名会导致
+# UnsatisfiedLinkError 或检索崩溃，整库保留。
+-keep class ai.edgevdb.** { *; }
+-dontwarn ai.edgevdb.**
+
+# ---- ONNX Runtime Android（端侧 bge embedding 推理，Java 绑定 + JNI）----
+# ai.onnxruntime 的 OrtEnvironment/OrtSession/OnnxTensor 等通过 JNI 与 native 交互，
+# 裁剪/改名会 UnsatisfiedLinkError 或推理崩溃，整库保留。
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+
+# ---- JLaTeXMath-Android（LaTeX 公式渲染）----
+# TeXFormula 通过“宏名→原子类”的反射映射(Class.forName)加载 \frac/matrix/希腊字母等；
+# 字体扩展也靠反射注册。R8 裁剪或改名会导致命令解析失败或渲染崩溃，整库保留。
+-keep class org.scilab.forge.jlatexmath.** { *; }
+-keep class ru.noties.jlatexmath.** { *; }
+-dontwarn org.scilab.forge.jlatexmath.**
+-dontwarn ru.noties.jlatexmath.**
+
+# ---- kotlinx.coroutines ----
+# 保留 volatile 字段，确保内部状态机的原子语义不被优化破坏。
+-dontwarn kotlinx.coroutines.**
+-keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
+
+# ---- Kotlin 元数据 ----
+-dontwarn kotlin.**
+-keep class kotlin.Metadata { *; }
+
+# ---- AndroidX / Material ----
+# 各 AAR 已带 consumer 规则，这里仅兜底压制警告。
+-dontwarn androidx.**
+-dontwarn com.google.android.material.**
+
+# ---- Symja 数学引擎及其传递依赖（APK 里最大的一块第三方代码）----
+# 这一堆都是"按名字找东西"的重型选手：Symja 用反射装配求值器与内置函数表、apfloat 在类初始化时
+# 探测 JVM 内存、log4j2 用注解扫描插件、Kryo 按类名做序列化、jgrapht/choco/logicng 走泛型反射。
+# R8 full mode 下改名或裁剪 → 运行时 NoClassDefFoundError / ClassCastException / 数学功能直接崩。
+# 代价是这部分代码不参与混淆，换来的是「算得出结果」。
+-keep class org.matheclipse.** { *; }
+-keep class org.apfloat.** { *; }
+-keep class org.hipparchus.** { *; }
+-keep class org.jgrapht.** { *; }
+-keep class org.chocosolver.** { *; }
+-keep class org.logicng.** { *; }
+-keep class com.esotericsoftware.kryo.** { *; }
+-keep class org.apache.logging.log4j.** { *; }
+-keep class org.slf4j.** { *; }
+# 反射读注解/泛型/内部类信息用的属性，缺了会让上面这些库"看得见类却读不懂结构"
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+-dontwarn org.matheclipse.**
+-dontwarn org.apfloat.**
+-dontwarn org.hipparchus.**
+-dontwarn org.jgrapht.**
+-dontwarn org.chocosolver.**
+-dontwarn org.logicng.**
+-dontwarn com.esotericsoftware.**
+-dontwarn org.apache.logging.log4j.**
+-dontwarn org.slf4j.**
+
+# ---- R8 自动生成的缺失类压制（2026-12-20 首次跑 assembleRelease 时它自己列的）----
+# 这些类在 Android 上根本不存在，只是被编译期注解/可选集成引用到，压掉即可，不影响运行。
+-dontwarn aQute.bnd.annotation.spi.ServiceConsumer
+-dontwarn aQute.bnd.annotation.spi.ServiceProvider
+# Symja 传递依赖里的 apfloat / ehcache-sizeof 会摸 JVM 管理接口（Android 没有），压掉即可
+-dontwarn java.lang.management.**
+-dontwarn javax.management.**
+-dontwarn org.osgi.framework.Bundle
+-dontwarn org.osgi.framework.BundleContext
+-dontwarn org.osgi.framework.FrameworkUtil
+-dontwarn org.osgi.framework.ServiceReference
+-dontwarn org.slf4j.impl.StaticLoggerBinder
+
+# ---- 资源压缩说明 ----
+# 优化型资源压缩随 optimization.enable 自动生效：
+# 布局经 ViewBinding 直接引用、drawable/color/string 经 R.* 或 XML 引用，
+# 均在引用图中会被保留；未引用的冗余资源（如未用到的字符串）会被安全移除。
+# assets/ 下的 ML Kit 模型与 PDFBox 字体资源不受资源压缩影响。
+# 若日后新增“按名字动态取资源”(getIdentifier) 的用法，
+# 需在 res/raw/keep.xml 用 tools:keep 显式声明。

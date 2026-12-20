@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/tempRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/chat_bg"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/surface"
+        android:elevation="2dp"
+        app:navigationIcon="@drawable/ic_back"
+        app:title="临时设置"
+        app:titleTextColor="@color/text_primary" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="这次提问不带历史" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swNoHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="不上传之前的聊天内容"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/tvNoHistoryDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="3dp"
+                android:text="打开后每次只把当前这一句（连同附件）发给模型，之前聊过的一律不发，适合问一道数学题、查一条新闻这种独立问题。调用技能、浏览器翻页属于同一轮，中间过程照常带着，不会把工具调用打断。系统提示词仍然发送。"
+                android:textColor="@color/text_hint"
+                android:textSize="12sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="16dp"
+                android:background="@color/divider" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="模型思考强度" />
+
+            <TextView
+                android:id="@+id/tvEffortDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="这里选了就以这里为准，比「模型与设置」里该模型填的思考强度更优先。档位名照服务商写法保留。"
+                android:textColor="@color/text_hint"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvModelDefault"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <RadioGroup
+                android:id="@+id/rgReasoning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:layout_marginTop="12dp"
+                android:text="自定义档位" />
+
+            <EditText
+                android:id="@+id/etReasonCustom"
+                style="@style/FieldInput"
+                android:hint="服务商支持的其它写法，例如 auto、none、2"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLength="24" />
+
+            <TextView
+                android:id="@+id/tvCustomDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="这里填了内容就优先用它，上面选的档位同时失效。留空表示不额外指定。"
+                android:textColor="@color/text_hint"
+                android:textSize="12sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="16dp"
+                android:background="@color/divider" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="模型温度" />
+
+            <TextView
+                android:id="@+id/tvTempDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="这里填了就以此为准，比「模型与设置」里该模型的温度更优先。数字越小回答越稳、越容易重复；越大越发散、也更容易跑偏。可填 0–2，留空表示不改。聊天回复、压缩历史、压缩网页、模型2看图都跟着变；App 自己的检索词提炼等短任务仍用固定低温，不受这里影响。"
+                android:textColor="@color/text_hint"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvModelTemp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etTemp"
+                style="@style/FieldInput"
+                android:layout_marginTop="6dp"
+                android:hint="留空=不改，例如 0.3"
+                android:importantForAutofill="no"
+                android:inputType="numberDecimal"
+                android:maxLength="5" />
+
+            <!-- 常用值只做快捷，真正的数值以输入框为准；横向滚动兜底，窄屏不会挤出屏幕 -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/chipTempClear"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="52dp"
+                        android:minHeight="34dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="不改"
+                        android:textColor="@color/primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/chipTemp0"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="52dp"
+                        android:minHeight="34dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="0"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/chipTemp03"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="52dp"
+                        android:minHeight="34dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="0.3"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/chipTemp07"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="52dp"
+                        android:minHeight="34dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="0.7"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/chipTemp1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="52dp"
+                        android:minHeight="34dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="1"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/chipTemp15"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="52dp"
+                        android:minHeight="34dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="1.5"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/chipTemp2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="52dp"
+                        android:minHeight="34dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="2"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <TextView
+                android:id="@+id/tvTempStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/bg_input"
+                android:padding="12dp"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnClearTemp"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="清除全部临时设置" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

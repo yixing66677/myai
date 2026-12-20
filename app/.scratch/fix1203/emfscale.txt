@@ -1,0 +1,28 @@
+emf count=1
+#### EMF 0 len=24356
+  rclBounds=2,2 486,294  size=484x292
+  rclFrame(0.01mm)=0,0 12912,7832  size=12912x7832
+  nPal=1179469088 nPen=65536  recCount=0 bytes=0
+  elements=40 skipped=16 texts=15
+  viewBox=-5.2 -2.3 494.4 296.6
+  图形 X -5.2..-5.2 跨度=0.0
+  图形 Y -2.3..-2.3 跨度=0.0
+  文字 X 12.0..402.0 跨度=390.0
+  文字 Y 28.8..274.0 跨度=245.2
+  字号 11.0..18.0 跨度=7.0
+  txt com.example.myai.util.EmfSvg$Txt@5cad8b7d
+  txt com.example.myai.util.EmfSvg$Txt@7b02e036
+  txt com.example.myai.util.EmfSvg$Txt@25243bc1
+  txt com.example.myai.util.EmfSvg$Txt@1e287667
+  txt com.example.myai.util.EmfSvg$Txt@2e6ee0bc
+  txt com.example.myai.util.EmfSvg$Txt@4201a617
+  txt com.example.myai.util.EmfSvg$Txt@467f77a5
+  txt com.example.myai.util.EmfSvg$Txt@1bb9aa43
+  txt com.example.myai.util.EmfSvg$Txt@420bc288
+  txt com.example.myai.util.EmfSvg$Txt@df5f5c0
+  txt com.example.myai.util.EmfSvg$Txt@308a6984
+  txt com.example.myai.util.EmfSvg$Txt@66b72664
+  txt com.example.myai.util.EmfSvg$Txt@7a34b7b8
+  txt com.example.myai.util.EmfSvg$Txt@58cd06cb
+  txt com.example.myai.util.EmfSvg$Txt@3be8821f
+  svg 头 400: <svg xmlns="http://www.w3.org/2000/svg" viewBox="-5.2 -2.3 494.4 296.6" width="100%" height="100%" preserveAspectRatio="none"><rect x="-5.2" y="-2.3" width="494.4" height="296.6" fill="#fff"/><polygon points="2.0,2.0 2.0,290.0 482.0,290.0 482.0,2.0 2.0,2.0" fill="#FFFFFF" stroke="none"/><polygon points="2.0,2.0 482.0,2.0 482.0,290.0 2.0,290.0 2.0,2.0" fill="none" stroke="#000000" stroke-width="0.3

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/menu_browser_settings"
+        android:title="设置（UA / 缩放 / 字体）"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_scan"
+        android:title="扫一扫（识码）"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_send_model1_text"
+        android:title="送给模型1（只发正文）"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_send_model1_links"
+        android:title="送给模型1（正文＋页面链接）"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_send_model2_text"
+        android:title="送给模型2（压缩正文）"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_send_model2_links"
+        android:title="送给模型2（压缩正文＋页面链接）"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_browse_attach"
+        android:title="浏览附件（docx/pptx/pdf 出图，xls 出表格）"
+        app:showAsAction="never" />
+</menu>

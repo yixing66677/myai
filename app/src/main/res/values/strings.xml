@@ -1,0 +1,53 @@
+<resources>
+    <string name="app_name">我的AI</string>
+
+    <!-- 主界面 -->
+    <string name="new_task">＋ 新的任务</string>
+    <string name="search_history">搜索历史聊天记录</string>
+    <string name="recent_tasks">最近任务</string>
+    <string name="select_model">选择模型 ▾</string>
+    <string name="input_hint">输入消息…</string>
+    <string name="send">发送</string>
+    <string name="stop">停止</string>
+    <string name="ready">就绪</string>
+    <string name="no_model">未配置模型</string>
+
+    <!-- 菜单 -->
+    <string name="menu_token">Token 统计</string>
+    <string name="menu_clear_context">清空上下文</string>
+    <string name="menu_export">导出对话</string>
+    <string name="menu_settings">模型与设置</string>
+    <string name="menu_auto">自动操作</string>
+    <string name="menu_memory">长期记忆（RAG）</string>
+
+    <!-- 气泡动作 -->
+    <string name="copy">复制</string>
+    <string name="regen">重输</string>
+    <string name="delete">删除</string>
+    <string name="speak">朗读</string>
+    <string name="speak_2x">2倍速</string>
+    <string name="stop_speak">停止</string>
+    <string name="thinking">⏳ 正在思考…</string>
+    <string name="reasoning_expanded">🧠 深度思考 ▾</string>
+    <string name="reasoning_collapsed">🧠 深度思考 ▸</string>
+
+    <!-- 设置页 -->
+    <string name="tab_model">模型配置</string>
+    <string name="tab_global">全局设置</string>
+    <string name="display_name">显示名称</string>
+    <string name="model_id">ModelId</string>
+    <string name="base_url">BaseURL</string>
+    <string name="api_key">ApiKey</string>
+    <string name="context_window">上下文长度</string>
+    <string name="reasoning_effort">思考强度</string>
+    <string name="support_vision">支持视觉（看图）</string>
+    <string name="save_model">保存 / 更新模型</string>
+    <string name="system_prompt">系统提示词（可为空）</string>
+    <string name="proxy">HTTP 代理（选填）</string>
+    <string name="save_global">保存全局设置</string>
+
+    <!-- 自动操作 agent -->
+    <string name="agent_service_label">我的AI 自动操作</string>
+    <string name="agent_service_desc">开启后，“我的AI”可读取当前屏幕、模拟点击/输入/滑动以自动完成任务。仅在需要你确认或遇到密码/支付等敏感界面时才会停下。</string>
+    <string name="apply_to_file">写回原文件</string>
+</resources>
