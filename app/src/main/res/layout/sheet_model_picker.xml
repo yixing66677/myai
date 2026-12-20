@@ -19,14 +19,19 @@
         android:textSize="16sp"
         android:textStyle="bold" />
 
-    <ScrollView
+    <!-- 必须是 NestedScrollView 而不是 ScrollView：BottomSheetBehavior 只跟「参与嵌套滚动」的子控件
+         协商手势。普通 ScrollView 不参与，往下拖时会被弹层直接当成「下拉关闭」，表现为
+         往上滑之后再也滑不回来。高度在代码里按屏幕比例封顶，保证列表真的能滚。 -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/svModelRows"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:overScrollMode="ifContentScrolls">
 
         <LinearLayout
             android:id="@+id/llModelRows"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
-    </ScrollView>
+    </androidx.core.widget.NestedScrollView>
 </LinearLayout>

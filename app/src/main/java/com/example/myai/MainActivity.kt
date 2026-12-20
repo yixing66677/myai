@@ -2842,6 +2842,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.setContentView(sb.root)
+        // 半展开这一档在这里没有意义（内容已封顶），关掉它，避免松手后卡在中间高度
+        dialog.behavior.skipCollapsed = true
+        // 列表高度封顶（屏幕的 62%），这样列表本身一定能滚；
+        // 滚动区用 NestedScrollView，往下拖时先滚列表，只有列表到顶才交给弹层做「下拉关闭」。
+        val maxList = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+        sb.svModelRows.post {
+            val child = sb.svModelRows.getChildAt(0)
+            if (child != null) {
+                val wanted = child.height + sb.svModelRows.paddingTop + sb.svModelRows.paddingBottom
+                if (wanted > maxList) {
+                    sb.svModelRows.layoutParams = sb.svModelRows.layoutParams.apply { height = maxList }
+                    sb.svModelRows.requestLayout()
+                }
+            }
+        }
         dialog.show()
     }
 
