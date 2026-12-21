@@ -21,6 +21,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- 语音输入：录音直接给能听音频的模型 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 地图技能：「我的位置 / 附近」用系统定位；不授权也能用，会退到 IP 定位（城市级） -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 

@@ -204,6 +204,7 @@ class SettingsActivity : AppCompatActivity() {
         b.etWebSearchVolcKey.setText(Store.config.webSearchVolcKey)
         b.etWebSearchVolcCount.setText(Store.config.webSearchVolcCount.toString())
         b.etWebSearchVolcMaxSnippet.setText(Store.config.webSearchVolcMaxSnippet.toString())
+        b.etMapApiKey.setText(Store.config.mapApiKey)
         b.etProxy.setText(Store.config.proxy)
         b.etUserBubbleLines.setText(Store.config.userBubbleLines.toString())
         b.etAiBubbleLines.setText(Store.config.aiBubbleLines.toString())
@@ -220,6 +221,8 @@ class SettingsActivity : AppCompatActivity() {
         b.etChartTextChars.setText(Store.config.chartTextChars.toString())
         b.cbAgentPreserveThinking.isChecked = Store.config.agentPreserveThinking
         b.cbSecurityMode.isChecked = Store.config.securityMode
+        b.cbSendTime.isChecked = Store.config.sendTimeToModel
+        b.cbSendLocation.isChecked = Store.config.sendLocationToModel
         b.cbLoRemote.isChecked = Store.config.loRemoteOn
         b.etLoRemoteAddr.setText(Store.config.loRemoteAddr)
         b.tvLoRemoteState.text = if (Store.config.loRemoteOn) "已开启：doc/docx/ppt/pptx 会先发往 " + (Store.config.loRemoteAddr.ifBlank { "(地址还没填)" }) else "已关闭：全部走本机原生渲染"
@@ -395,6 +398,7 @@ class SettingsActivity : AppCompatActivity() {
         attachEyeToggle(b.etApiKey)
         attachEyeToggle(b.etWebSearchBaiduKey)
         attachEyeToggle(b.etWebSearchVolcKey)
+        attachEyeToggle(b.etMapApiKey)
     }
 
     private fun attachEyeToggle(et: android.widget.EditText) {
@@ -737,6 +741,7 @@ class SettingsActivity : AppCompatActivity() {
         Store.config.webSearchVolcKey = b.etWebSearchVolcKey.text.toString().trim()
         Store.config.webSearchVolcCount = b.etWebSearchVolcCount.text.toString().trim().toIntOrNull()?.coerceIn(1, 20) ?: 5
         Store.config.webSearchVolcMaxSnippet = b.etWebSearchVolcMaxSnippet.text.toString().trim().toIntOrNull()?.coerceIn(0, 3000) ?: 500
+        Store.config.mapApiKey = b.etMapApiKey.text.toString().trim()
         Store.config.proxy = b.etProxy.text.toString().trim()
         Store.config.userBubbleLines = b.etUserBubbleLines.text.toString().trim().toIntOrNull()?.coerceIn(0, 50) ?: 0
         Store.config.aiBubbleLines = b.etAiBubbleLines.text.toString().trim().toIntOrNull()?.coerceIn(0, 50) ?: 0
@@ -780,7 +785,12 @@ class SettingsActivity : AppCompatActivity() {
         Store.config.theme = themeValues.getOrElse(b.spTheme.selectedItemPosition) { "system" }
         // 安全模式：防截屏/防录屏，当前页面立刻生效，其余页面进页面时由 App 的 lifecycle 回调套上
         Store.config.securityMode = b.cbSecurityMode.isChecked
+        // 高级功能：是否把当前时间 / 当前位置写进系统提示词
+        Store.config.sendTimeToModel = b.cbSendTime.isChecked
+        Store.config.sendLocationToModel = b.cbSendLocation.isChecked
         Store.saveConfig()
+        // 设置变了，之前缓存的「当前位置」作废，下条消息按新开关重新取
+        com.example.myai.net.MapSkill.clearPromptLocationCache()
         SecureScreen.apply(this)
         // 保存后立刻按新配置起停网关，不用等下次开 App
         ApiGateway.ensureStarted(this)
@@ -793,6 +803,16 @@ class SettingsActivity : AppCompatActivity() {
         if (Store.config.lanApiEnabled && ApiGateway.lastError.isNotBlank()) {
             toast("网关未启动：${ApiGateway.lastError}")
             return
+        }
+        // 地图技能 / 位置发给模型：需要定位但还没给权限 → 借保存这个时机申请一次。
+        // 不给也能用：地图会退到网络 IP 定位（只精确到城市）；位置开关此时靠 IP 定位或干脆不发。
+        if ((Store.config.mapApiKey.isNotBlank() || Store.config.sendLocationToModel) &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(
+                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION), 0x4D02)
         }
         setResult(RESULT_OK)
         toast(if (Store.config.securityMode) "$msg｜安全模式已开启，截屏会被系统拦下" else msg)

@@ -11,7 +11,7 @@ import org.json.JSONObject
 
 object Skills {
     data class Skill(val name: String, val label: String)
-    val all = listOf(Skill("calculator", "计算器"), Skill("generate_image", "生成图片"), Skill("generate_video", "生成视频"), Skill("image_scramble", "图片混淆还原"), Skill("browser", "浏览器"), Skill("subagent", "子助手/子任务"), Skill("open_app", "打开应用"), Skill("adb", "ADB命令"), Skill("ask_user", "询问用户（选项卡）"), Skill("synthesize_speech", "语音合成"))
+    val all = listOf(Skill("calculator", "计算器"), Skill("generate_image", "生成图片"), Skill("generate_video", "生成视频"), Skill("image_scramble", "图片混淆还原"), Skill("browser", "浏览器"), Skill("map", "地图"), Skill("map_pro", "地图（详细版）"), Skill("subagent", "子助手/子任务"), Skill("open_app", "打开应用"), Skill("adb", "ADB命令"), Skill("ask_user", "询问用户（选项卡）"), Skill("synthesize_speech", "语音合成"))
 
     fun isEnabled(name: String): Boolean = when (name) {
         "calculator" -> Store.config.calculatorEnabled
@@ -19,6 +19,8 @@ object Skills {
         "generate_video" -> Store.config.videoGenerationEnabled
         "image_scramble" -> Store.config.imageScrambleEnabled
         "browser" -> Store.config.browserEnabled
+        "map" -> Store.config.mapEnabled
+        "map_pro" -> Store.config.mapProEnabled
         "subagent" -> Store.config.subagentEnabled
         "open_app" -> Store.config.openAppEnabled
         "adb" -> Store.config.adbEnabled
@@ -34,6 +36,8 @@ object Skills {
             "generate_video" -> Store.config.videoGenerationEnabled = enabled
             "image_scramble" -> Store.config.imageScrambleEnabled = enabled
             "browser" -> Store.config.browserEnabled = enabled
+            "map" -> Store.config.mapEnabled = enabled
+            "map_pro" -> Store.config.mapProEnabled = enabled
             "subagent" -> Store.config.subagentEnabled = enabled
             "open_app" -> Store.config.openAppEnabled = enabled
             "adb" -> Store.config.adbEnabled = enabled
@@ -210,6 +214,9 @@ object Skills {
                             .put("enum", JSONArray().put("down").put("up").put("top").put("bottom"))
                             .put("description", "滚动方向；省略默认 down")))
                     .put("additionalProperties", false))))
+        // ---- 地图技能（腾讯位置服务 WebService + 调起地图 App），工具定义在 MapSkill 里 ----
+        if (isEnabled("map")) MapSkill.toolDefs().forEach { put(it) }
+        if (isEnabled("map_pro")) MapSkill.proToolDefs().forEach { put(it) }
         // ---- 对话产物：txt / html 文件，支持按行增删改，改动会在聊天里独立成行并可在产物面板里重看 ----
         put(JSONObject()
             .put("type", "function")
@@ -452,10 +459,25 @@ object Skills {
                 .put("required", JSONArray().put("tasks")).put("additionalProperties", false)))
     }
 
-    /** 对话产物的四个工具没有独立开关（不是可选的联网/外设能力），聊天里统一显示成「对话产物」。 */
-    fun labelFor(name: String): String? = if (name.startsWith("artifact_")) "对话产物" else null
+    /** 对话产物的四个工具没有独立开关（不是可选的联网/外设能力），聊天里统一显示成「对话产物」；地图的 5 个工具统一显示成「地图」。 */
+    fun labelFor(name: String): String? = when {
+        name.startsWith("artifact_") -> "对话产物"
+        name.startsWith("map_pro_") -> "地图（详细版）"
+        name.startsWith("map_") -> "地图"
+        else -> null
+    }
 
     fun execute(name: String, arguments: String): String {
+        // map_pro_* 归在「地图（详细版）」技能下；必须先于 map_ 判断（前缀包含关系）。
+        if (name.startsWith("map_pro_")) {
+            if (!isEnabled("map_pro")) return JSONObject().put("error", "技能 地图（详细版） 当前已禁用，无法调用，请不要尝试使用该工具。").toString()
+            return MapSkill.executePro(name, arguments)
+        }
+        // map_search / map_geocode / map_regeocode / map_route / map_navigate 归在「地图」技能下（不单独占可开关条目）。
+        if (name.startsWith("map_")) {
+            if (!isEnabled("map")) return JSONObject().put("error", "技能 地图 当前已禁用，无法调用，请不要尝试使用该工具。").toString()
+            return MapSkill.execute(name, arguments)
+        }
         if (name.startsWith("artifact_")) {
             return when (name) {
                 "artifact_save" -> executeArtifactSave(arguments)

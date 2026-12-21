@@ -132,6 +132,8 @@ object ChatApi {
         if (n == "image_scramble") return false
         // 问用户要弹窗且阻塞等操作，永远串行，避免一次弹好几个卡片
         if (n == "ask_user") return false
+        // 调起地图 App 会切到前台界面，串行执行，避免一次跳好几个
+        if (n == "map_navigate" || n == "map_pro_navigate") return false
         // 对话产物读写同一份 JSON 文件，且「先读后改」有先后依赖，必须串行。
         if (n.startsWith("artifact_")) return false
         if (n == "generate_video" || n == "image_to_video") {
@@ -488,6 +490,23 @@ object ChatApi {
                     }
                 }
                 name == "subagent" -> st.runSubagents(argsJson)
+                name == "map_pro_static" -> {
+                    // 静态图工具会把图片下载到 filesDir/generated 并返回 image_file；挂成 media 附件在聊天里直接显示。
+                    val r = Skills.execute(name, argsJson)
+                    runCatching {
+                        val o = JSONObject(r)
+                        val p = o.optString("image_file", "")
+                        if (p.isNotBlank()) {
+                            val f = java.io.File(p)
+                            if (f.isFile) media = com.example.myai.data.Attachment(
+                                fileName = f.name, size = f.length(), isImage = true,
+                                mediaType = if (f.extension.equals("jpg", true) || f.extension.equals("jpeg", true)) "image/jpeg" else "image/png",
+                                sourcePath = f.absolutePath
+                            )
+                        }
+                    }
+                    r
+                }
                 else -> Skills.execute(name, argsJson)
             }
         } catch (ce: kotlinx.coroutines.CancellationException) {

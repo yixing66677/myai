@@ -604,6 +604,30 @@
                     android:textColor="@color/text_primary"
                     android:textSize="14sp" />
 
+                <TextView style="@style/FieldLabel" android:text="地图（腾讯位置服务 WebService API；填好 Key 后到「技能」页打开「地图」开关，AI 就能搜地点、查路线、调起高德/腾讯/百度地图导航）" />
+
+                <EditText
+                    android:id="@+id/etMapApiKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_field"
+                    android:hint="腾讯位置服务 API Key（lbs.qq.com 控制台创建，Key 设置里要勾选 WebServiceAPI）"
+                    android:drawableEnd="@drawable/ic_eye_closed"
+                    android:inputType="textPassword"
+                    android:minHeight="44dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="保存时会申请一次定位权限：「我的位置/附近」有权限就用手机定位；不授权也能用，会退到网络 IP 定位（只精确到城市）。地图请求同样走上面的 HTTP 代理。"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
                 <TextView style="@style/FieldLabel" android:text="主题" />
                 <com.example.myai.widget.TapOnlySpinner
                     android:id="@+id/spTheme"
@@ -705,6 +729,35 @@
 
                 <TextView
                     style="@style/FieldLabel"
+                    android:text="发给模型的环境信息" />
+
+                <CheckBox
+                    android:id="@+id/cbSendTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="把当前时间发给模型（写进系统提示词，精确到秒；关掉后提示词里不再带时间）"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <CheckBox
+                    android:id="@+id/cbSendLocation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="把当前所在位置发给模型（写进系统提示词；有定位权限用手机定位，没权限时按网络 IP 定位到城市）"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="位置说明：有定位权限且有地图 Key（全局设置 → 地图）时会解析成省市区/地址；没权限时靠地图 Key 的 IP 定位，只能到城市；两样都没有就拿不到位置，提示词里不带。成功定位后 5 分钟内复用同一结果。"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginTop="16dp"
                     android:text="后台保活 / 电池优化（切到后台不被系统杀掉、断网）" />
 
                 <TextView

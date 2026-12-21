@@ -199,6 +199,12 @@ data class AppConfig(
     @Volatile var imageScrambleEnabled: Boolean = false, // 图片混淆还原（分块打乱 / 还原）
     @Volatile var askUserEnabled: Boolean = true, // 询问用户（选项卡）：模型缺信息时弹卡片问，可随时关掉
     @Volatile var ttsToolEnabled: Boolean = false, // 语音合成工具（模型可主动调 synthesize_speech 生成语音卡片）：默认关
+    @Volatile var mapEnabled: Boolean = false, // 地图技能（腾讯位置服务：搜地点/查路线/调起导航）：默认关，需在全局设置填 API Key
+    @Volatile var mapProEnabled: Boolean = false, // 地图（详细版，给大模型用）：map_pro_* 全套腾讯 WebService 工具，和上一条共用同一个 Key
+    var mapApiKey: String = "", // 腾讯位置服务 WebService API Key（全局设置 → 地图）
+    // 高级功能里的两个开关：是否把环境信息写进系统提示词（关掉后提示词里就不带对应内容）
+    @Volatile var sendTimeToModel: Boolean = true,      // 把当前时间发给模型（默认开，和以前一样）
+    @Volatile var sendLocationToModel: Boolean = false, // 把当前所在位置发给模型（默认关）
     @Volatile var askUserTimeoutSec: Int = 120, // ask_user 等用户几秒，超时按已选内容继续
     var adbOutputLimitKb: Int = 16, // ADB 单条 shell 命令输出上限（KB），超出后 truncated=true
     @Volatile var mcpOutputLimitChars: Int = 24000, // 单条 MCP 工具结果返回给模型的字符上限
@@ -304,6 +310,11 @@ data class AppConfig(
         .put("AudioNoiseSuppress", audioNoiseSuppress)
         .put("AskUserEnabled", askUserEnabled)
         .put("TtsToolEnabled", ttsToolEnabled)
+        .put("MapEnabled", mapEnabled)
+        .put("MapProEnabled", mapProEnabled)
+        .put("MapApiKey", mapApiKey)
+        .put("SendTimeToModel", sendTimeToModel)
+        .put("SendLocationToModel", sendLocationToModel)
         .put("AskUserTimeoutSec", askUserTimeoutSec)
         .put("LocalLanAccess", localLanAccess)
         .put("LanApiEnabled", lanApiEnabled)
@@ -392,6 +403,11 @@ data class AppConfig(
             audioNoiseSuppress = o.optBoolean("AudioNoiseSuppress", true),
             askUserEnabled = o.optBoolean("AskUserEnabled", true),
             ttsToolEnabled = o.optBoolean("TtsToolEnabled", false),
+            mapEnabled = o.optBoolean("MapEnabled", false),
+            mapProEnabled = o.optBoolean("MapProEnabled", false),
+            mapApiKey = o.optString("MapApiKey", ""),
+            sendTimeToModel = o.optBoolean("SendTimeToModel", true),
+            sendLocationToModel = o.optBoolean("SendLocationToModel", false),
             askUserTimeoutSec = o.optInt("AskUserTimeoutSec", 120).coerceIn(0, 600),
             localLanAccess = o.optBoolean("LocalLanAccess", false),
             lanApiEnabled = o.optBoolean("LanApiEnabled", false),

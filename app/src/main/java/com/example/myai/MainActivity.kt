@@ -779,6 +779,12 @@ class MainActivity : AppCompatActivity() {
         // 局域网 API 网关：开关开着就在启动时把监听拉起来，进程活着期间一直可用
         com.example.myai.net.ApiGateway.ensureStarted(this)
         maybeAutoBackupAsync()  // 启动时按节流自动备份到 Download/myai
+        // 清理旧版本遗留的 .pending-* 隐藏垃圾，并把备份裁剪到上限（自动最多 10 份、手动最多 3 份，分开计数）
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { com.example.myai.data.BackupManager.pruneBackups(this@MainActivity) }
+            }
+        }
         com.example.myai.util.ThemeHelper.apply()
         enableEdgeToEdge()
         b = ActivityMainBinding.inflate(layoutInflater)
@@ -3277,14 +3283,25 @@ class MainActivity : AppCompatActivity() {
         append("【长期记忆结束】")
     }
 
-    /** 拼装实际下发的系统提示：当前时间 + 用户提示词 + 数学排版 + 计算器说明。长期记忆走附件，不进这里。 */
-    private fun assembleSystemPrompt(): String = buildString {
+    /** 拼装实际下发的系统提示：当前时间（可关）+ 当前位置（可开）+ 用户提示词 + 数学排版 + 计算器说明。长期记忆走附件，不进这里。 */
+    private suspend fun assembleSystemPrompt(): String {
+        // 当前位置：只有「高级功能 → 把当前位置发给模型」打开才取。定位/联网会阻塞，放 IO 线程；结果在 MapSkill 里缓存 5 分钟。
+        val locBlock = if (Store.config.sendLocationToModel) {
+            withContext(Dispatchers.IO) {
+                runCatching { com.example.myai.net.MapSkill.currentLocationPrompt(this@MainActivity) }.getOrNull()
+            }
+        } else null
+        return buildString {
         // 注入当前时间（精确到秒）：模型默认按训练截止年份思考（如认定现在是 2024），会把网页/资料里
         // 的真实日期当成“未来/无法访问”。显式告知现在，消除时间错判。
-        val now = java.text.SimpleDateFormat("yyyy年M月d日 HH时mm分ss秒", java.util.Locale.CHINA).format(java.util.Date())
-        append("【当前时间】现在是 ").append(now)
-            .append("。凡涉及“现在/今天/今年/最近/最新”等时间，一律以此为准；不要假设自己处于更早年份，")
-            .append("也不要因为网页或资料中的日期看起来比你的认知“新”就认为无法访问或内容不存在。\n\n")
+        // 由「高级功能 → 把当前时间发给模型」开关决定；关掉后提示词里不再带时间。
+        if (Store.config.sendTimeToModel) {
+            val now = java.text.SimpleDateFormat("yyyy年M月d日 HH时mm分ss秒", java.util.Locale.CHINA).format(java.util.Date())
+            append("【当前时间】现在是 ").append(now)
+                .append("。凡涉及“现在/今天/今年/最近/最新”等时间，一律以此为准；不要假设自己处于更早年份，")
+                .append("也不要因为网页或资料中的日期看起来比你的认知“新”就认为无法访问或内容不存在。\n\n")
+        }
+        if (!locBlock.isNullOrBlank()) append(locBlock).append("\n\n")
         append(Store.config.systemPrompt1)
         // 固定追加数学排版约定：让模型用 LaTeX 定界符书写公式，App 端据此排版（豆包对齐）。
         append("\n\n【数学排版】涉及数学/物理公式时用 LaTeX 书写：行内公式用 \$…\$ 包裹（如 \$a^2+b^2=c^2\$），")
@@ -3306,6 +3323,13 @@ class MainActivity : AppCompatActivity() {
                 append("\n【询问用户】缺关键信息、多个方案都合理、或要执行不可逆操作时，调用 ask_user 弹选项卡问用户（一次最多 4 题；每题围绕一个决策维度，多选题可以在同一维度下选多个并列选项，但不要把格式、范围、覆盖方式等不同维度混进同一题；选项个数按需要定，2~8 个即可、不要硬凑，用户还能自己填写）。选项要具体、可执行：单选必须互斥，多选必须可共存，不能互相包含；最推荐的放第一个并在 label 末尾标「（推荐）」；题干一句话说清取舍，长解释放 description；required=false 只用于跳过也能继续的题。")
                     .append("能自己合理默认的小事不要问，也不要反复追问同一件事。用户跳过、超时或界面不可用时，不要重试 ask_user，按最合理默认继续完成，并在回复里说明你假设了什么。")
             }
+            if (com.example.myai.net.Skills.isEnabled("map")) {
+                append("\n").append(com.example.myai.net.MapSkill.systemPromptSection())
+            }
+            if (com.example.myai.net.Skills.isEnabled("map_pro")) {
+                append("\n").append(com.example.myai.net.MapSkill.proSystemPromptSection())
+            }
+        }
     }
 
     /** 调试用：拉起 ask_user 的示例卡片（三题，含单选/多选/开放题），只由 intent extra 触发，不影响正常流程。 */
@@ -3621,7 +3645,7 @@ class MainActivity : AppCompatActivity() {
         val lastDesc = if (last == 0L) "从未" else Format.relativeTime(last)
         val labels = arrayOf(
             "自动备份：${if (on) "开" else "关"}（点击${if (on) "关闭" else "开启"}）",
-            "立即备份到 Download/myai（myai_manual_backup.zip）",
+            "立即备份到 Download/myai（生成 myai_manual_日期_时间.zip）",
             "数据备份（手动导出所有配置与会话）",
             "数据恢复（从备份文件导入）",
         )
@@ -3635,7 +3659,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(8), dp(20), 0)
         }
         box.addView(android.widget.TextView(this).apply {
-            text = "自动备份（默认关闭）：开启后启动/退后台会把配置与会话打包到 Download/myai/myai_auto_backup.zip，只留最新一份、每次覆盖。立即备份另存为 myai_manual_backup.zip，两者互不覆盖。\n上次自动备份：$lastDesc"
+            text = "自动备份（默认关闭）：开启后启动/退后台会把配置与会话打包到 Download/myai/，每次生成一份带时间戳的快照（myai_auto_日期_时间.zip）；「立即备份」生成 myai_manual_日期_时间.zip。\n该目录自动备份最多保留最新 10 份、手动备份最多保留最新 3 份（分开计数、互不挤占），多出来的自动删最旧的。\n上次自动备份：$lastDesc"
             textSize = 13f
             setTextColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
             setPadding(0, 0, 0, dp(4))
@@ -3678,7 +3702,7 @@ class MainActivity : AppCompatActivity() {
             val ok = withContext(Dispatchers.IO) { com.example.myai.data.BackupManager.backupNow(this@MainActivity) }
             Toast.makeText(
                 this@MainActivity,
-                if (ok) "已备份到 Download/myai/myai_manual_backup.zip" else "备份失败：无法写入公共下载目录",
+                if (ok) "已备份到 Download/myai（手动备份最多保留 3 份）" else "备份失败：无法写入公共下载目录",
                 Toast.LENGTH_LONG
             ).show()
         }
