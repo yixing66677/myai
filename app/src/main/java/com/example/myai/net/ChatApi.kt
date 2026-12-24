@@ -108,6 +108,7 @@ object ChatApi {
         val mcpRouting: Map<String, com.example.myai.net.McpClient.Route>,
         val browserResults: HashMap<String, String>,
         val runSubagents: suspend (String) -> String,
+        val runAskModel2: suspend (String) -> String,
         /** 本轮用户消息里带的图片附件（已落盘），供图片混淆还原这类本地技能取图。 */
         val turnImages: List<com.example.myai.data.Attachment>,
         /** 历史消息里已经生成的图片，供图生图/图生视频按 media_id 引用。 */
@@ -132,6 +133,8 @@ object ChatApi {
         if (n == "image_scramble") return false
         // 问用户要弹窗且阻塞等操作，永远串行，避免一次弹好几个卡片
         if (n == "ask_user") return false
+        // 问模型2是额外一次完整模型请求，串行执行避免同时刷多次模型2、也防止限流。
+        if (n == "ask_model2") return false
         // 调起地图 App 会切到前台界面，串行执行，避免一次跳好几个
         if (n == "map_navigate" || n == "map_pro_navigate") return false
         // 对话产物读写同一份 JSON 文件，且「先读后改」有先后依赖，必须串行。
@@ -490,6 +493,13 @@ object ChatApi {
                     }
                 }
                 name == "subagent" -> st.runSubagents(argsJson)
+                name == "ask_model2" -> {
+                    if (!Skills.isEnabled("ask_model2")) {
+                        JSONObject().put("error", "技能 问模型2问题 当前已禁用，无法调用，请不要尝试使用该工具。").toString()
+                    } else {
+                        st.runAskModel2(argsJson)
+                    }
+                }
                 name == "map_pro_static" -> {
                     // 静态图工具会把图片下载到 filesDir/generated 并返回 image_file；挂成 media 附件在聊天里直接显示。
                     val r = Skills.execute(name, argsJson)
@@ -525,7 +535,67 @@ object ChatApi {
         return result
     }
 
-    /** 400 且报文特征像”参数不被支持/未知字段”（stream 与 complete 共用的降级判定）。 */
+    /**
+     * 问模型2问题：用当前配置的模型2跑一次纯文本问答，只把正文交给模型1。
+     * 不关闭模型2的思考能力（按模型2自己的思考配置请求），但 complete 只收集 delta.content，
+     * onReasoning 不接收，因此思考通道的内容不会进入结果；正文 content 原样返回，不再额外剥离标签。
+     */
+    private suspend fun askModel2(
+        arguments: String,
+        model2: com.example.myai.data.ModelConfig?,
+        proxyUrl: String,
+        registerCall: (Call) -> Unit,
+        onStatus: (String) -> Unit
+    ): String {
+        coroutineContext.ensureActive()
+        return try {
+            val args = JSONObject(arguments)
+            val question = args.optString("question").trim()
+            require(question.isNotEmpty()) { "需要非空的 question 参数" }
+            if (model2 == null) {
+                JSONObject().put("error", "尚未选择模型2：请先在聊天页顶部把「模型2」设为要提问的模型。").toString()
+            } else if (model2.modelId.isBlank() || (!model2.isLocal && (model2.baseUrl.isBlank() || model2.apiKey.isBlank()))) {
+                JSONObject().put("error", "模型2「${model2.label()}」配置不完整，请先到设置补全 BaseURL / ApiKey / ModelId，或改选模型2。").toString()
+            } else {
+                onStatus("正在询问模型2「${model2.label()}」…")
+                val raw = complete(
+                    baseUrl = model2.baseUrl.trim(),
+                    apiKey = model2.apiKey.trim(),
+                    modelId = model2.modelId.trim(),
+                    window = listOf(SessionMessage(MsgRole.User, question)),
+                    systemPrompt = "你是模型2，正在回答模型1转来的问题。你看不到主对话历史，也没有工具，请仅根据问题中给出的信息作答；信息不足时直接说明，或给出基于合理假设的回答并注明。只输出最终回答正文，不要复述问题。",
+                    maxTokens = model2.outputLimit,
+                    proxyUrl = proxyUrl,
+                    reasoningWire = model2.reasoningEffort,
+                    reasoningStyle = model2.reasoningStyle,
+                    onReasoning = {}, // 丢弃思考，不交给模型1
+                    temperature = effectiveTemperature(model2.temperature),
+                    presencePenalty = model2.presencePenalty,
+                    frequencyPenalty = model2.frequencyPenalty,
+                    registerCall = registerCall
+                )
+                val text = raw.trim()
+                if (text.isEmpty()) {
+                    JSONObject().put("error", "模型2没有返回正文内容（可能只输出了思考或回答为空），请换一种问法或检查模型2配置。").toString()
+                } else {
+                    JSONObject()
+                        .put("status", "completed")
+                        .put("model", model2.label())
+                        .put("result", text)
+                        .toString()
+                }
+            }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            coroutineContext.ensureActive()
+            throw ce
+        } catch (e: ApiException) {
+            JSONObject().put("error", "问模型2失败：" + friendlyError(e.code, e.body)).toString()
+        } catch (e: Exception) {
+            JSONObject().put("error", "问模型2失败：" + (e.message ?: e.javaClass.simpleName)).toString()
+        }
+    }
+
+    /** 400 且报文特征像”参数不被支持/未知字段“（stream 与 complete 共用的降级判定）。 */
     private fun isParamErr(c: Int, b: String) = c == 400 && (
         b.contains("does not support parameter", ignoreCase = true) ||
             b.contains("stream_options", ignoreCase = true) ||
@@ -754,6 +824,9 @@ object ChatApi {
                 var cBase = baseUrl; var cKey = apiKey; var cModel = modelId
                 var cReason = wire; var cMaxTok = maxTokens; var cTemp = temp; var cStyle = style
                 var cPres = presencePenalty; var cFreq = frequencyPenalty
+                // 子助手也必须尊重目标模型的「支持工具调用」开关：指定了别的模型就用它的，
+                // 没指定或没匹配到则沿用当前主模型本轮的值。
+                var cSupportsTools = supportsTools
                 if (allowModelChoice) {
                     val want = tOpt.optString("model").trim()
                     if (want.isNotEmpty()) {
@@ -764,6 +837,7 @@ object ChatApi {
                             cReason = effortOverride(m.reasoningEffort); cMaxTok = m.outputLimit; cTemp = effectiveTemperature(m.temperature)
                             cStyle = m.reasoningStyle
                             cPres = m.presencePenalty; cFreq = m.frequencyPenalty
+                            cSupportsTools = m.supportsTools
                         }
                     }
                 }
@@ -789,8 +863,9 @@ object ChatApi {
                                 onReasoning = {}, onContent = { synchronized(sb) { sb.append(it) } },
                                 onUsage = {}, temperature = cTemp,
                                 presencePenalty = cPres, frequencyPenalty = cFreq,
-                                mediaContext = null, allowSteer = false,
-                                allowSubagent = childAllowSubagent, subagentDepth = subagentDepth + 1
+                                mediaContext = null, mediaModel = mediaModel, allowSteer = false,
+                                allowSubagent = childAllowSubagent, subagentDepth = subagentDepth + 1,
+                                supportsTools = cSupportsTools
                             )
                         }
                         if (completed == null) throw IllegalStateException("子任务执行超时")
@@ -1110,6 +1185,7 @@ object ChatApi {
             proxyUrl = proxyUrl, registerCall = registerCall,
             mcpRouting = mcpRouting, browserResults = browserResults,
             runSubagents = { s -> runSubagents(s) },
+            runAskModel2 = { s -> askModel2(s, mediaModel, proxyUrl, registerCall, onStatus) },
             turnImages = (window.lastOrNull { it.role == MsgRole.User }?.attachments ?: emptyList())
                 .filter { it.isImage && it.sourcePath != null }
                 .toList(),

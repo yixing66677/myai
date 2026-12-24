@@ -10,6 +10,10 @@
         android:title="扫一扫（识码）"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_browser_history"
+        android:title="浏览历史"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_send_model1_text"
         android:title="送给模型1（只发正文）"
         app:showAsAction="never" />

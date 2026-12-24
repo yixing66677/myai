@@ -436,17 +436,30 @@ object PptxCanvasRenderer {
         val box = RectF(rect.left + l, rect.top + t, rect.right - r, rect.bottom - b)
         if (box.width() <= 1f || box.height() <= 1f) return
         val anchor = bodyPr?.attr("anchor", "t") ?: "t"
+        val wrapNone = bodyPr?.attr("wrap") == "none"
+        // 只有明确声明“溢出时缩小文字”的 normAutofit 文本框才允许缩字；不换行/不自动缩放/自动调整形状的文本框保持原始字号，超出部分照 WPS 一样溢出显示
+        val allowShrink = !wrapNone && bodyPr?.child("normAutofit") != null
         var scale = 1f
-        var built = buildTextLayouts(txBody, box.width(), theme, defaultSize, scale, phType, tableColor, tableBold)
+        var built = buildTextLayouts(txBody, box.width(), theme, defaultSize, scale, phType, tableColor, tableBold, wrapNone)
         var attempts = 0
-        while (built.second > box.height() && attempts++ < 6) {
+        while (allowShrink && built.second > box.height() && attempts++ < 6) {
             scale *= (box.height() / built.second * 0.98f).coerceAtLeast(0.5f)
-            built = buildTextLayouts(txBody, box.width(), theme, defaultSize, scale, phType, tableColor, tableBold)
+            built = buildTextLayouts(txBody, box.width(), theme, defaultSize, scale, phType, tableColor, tableBold, wrapNone)
+        }
+        // 标题占位符字体度量比 PowerPoint 略宽时只微调 1%~8% 保持单行，避免像正文一样被大幅缩小或折成两行
+        if (phType == "title" || phType == "ctrTitle") {
+            var titleTries = 0
+            while (built.first.size == 1 && built.first[0].layout.lineCount > 1 && attempts == 0 && titleTries++ < 3 && scale > 0.9f) {
+                val firstLineWidth = (0 until built.first[0].layout.lineCount).maxOf { built.first[0].layout.getLineWidth(it) }.coerceAtLeast(1f)
+                scale *= (box.width() / firstLineWidth).coerceIn(0.92f, 0.99f)
+                built = buildTextLayouts(txBody, box.width(), theme, defaultSize, scale, phType, tableColor, tableBold, wrapNone)
+            }
         }
         val (layouts, total) = built
         val y = when (anchor) { "ctr" -> box.top + (box.height() - total) / 2f; "b" -> box.bottom - total; else -> box.top }
         c.save()
-        c.clipRect(box)
+        // 横向按文本框裁切（自动换行时避免长单词横向溢出）；纵向不裁切，避免紧贴字高的文本框把上下笔画切掉
+        if (!wrapNone) c.clipRect(box.left - 0.5f, -100000f, box.right + 0.5f, 100000f)
         if (xfrm != null) applyTransform(c, rect, xfrm)
         var cy = y
         for (item in layouts) {
@@ -464,7 +477,7 @@ object PptxCanvasRenderer {
 
     private fun buildTextLayouts(
         txBody: Element, width: Float, theme: Theme, defaultSize: Float, scale: Float, phType: String?,
-        tableColor: Int? = null, tableBold: Boolean = false
+        tableColor: Int? = null, tableBold: Boolean = false, wrapNone: Boolean = false
     ): Pair<List<TextItem>, Float> {
         val out = ArrayList<TextItem>()
         var total = 0f
@@ -516,8 +529,17 @@ object PptxCanvasRenderer {
             val lineSpacing = pPr?.child("lnSpc")?.child("spcPct")?.attr("val")?.toIntOrNull()
                 ?: style?.child("lnSpc")?.child("spcPct")?.attr("val")?.toIntOrNull()
             val spacing = lineSpacing?.let { maxOf(it, 100000) / 100000f } ?: 1.0f
-            val layout = StaticLayout.Builder.obtain(ss, 0, ss.length, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { isSubpixelText = true }, width.toInt().coerceAtLeast(1))
-                .setAlignment(align).setLineSpacing(0f, spacing).build()
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { isSubpixelText = true }
+            var layoutWidth = width
+            if (wrapNone) {
+                // wrap="none"：文本框宽度随文字自动伸展，不得折行
+                val probe = StaticLayout.Builder.obtain(ss, 0, ss.length, paint, 1_000_000)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
+                val natural = (0 until probe.lineCount).maxOfOrNull { probe.getLineWidth(it) } ?: 0f
+                layoutWidth = maxOf(width, natural + 2f)
+            }
+            val layout = StaticLayout.Builder.obtain(ss, 0, ss.length, paint, layoutWidth.toInt().coerceAtLeast(1))
+                .setAlignment(align).setLineSpacing(0f, spacing).setIncludePad(false).build()
             val size = paraSize * scale
             val bulletColor = defRPr?.child("solidFill")?.let { colorOf(it, theme) } ?: Color.BLACK
             out.add(TextItem(layout, bullet, marL, size * 0.55f, bulletColor))

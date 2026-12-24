@@ -101,6 +101,12 @@
             android:label="浏览器"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />
+        <!-- 浏览历史：独立列表页；历史文件不参与应用备份，也不参与系统自动备份 -->
+        <activity
+            android:name=".BrowserHistoryActivity"
+            android:exported="false"
+            android:label="浏览历史"
+            android:windowSoftInputMode="adjustResize" />
         <!-- 浏览器设置：UA / 页面缩放 / 字体大小 -->
         <activity
             android:name=".BrowserSettingsActivity"

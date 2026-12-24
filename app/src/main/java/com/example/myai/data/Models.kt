@@ -194,10 +194,12 @@ data class AppConfig(
     @Volatile var videoGenerationEnabled: Boolean = false,
     @Volatile var browserEnabled: Boolean = false,
     @Volatile var subagentEnabled: Boolean = false,
+    @Volatile var askModel2Enabled: Boolean = false, // 问模型2问题：独立纯文本问答，只返回正文，不返回思考
     @Volatile var openAppEnabled: Boolean = false,
     @Volatile var adbEnabled: Boolean = false,
     @Volatile var imageScrambleEnabled: Boolean = false, // 图片混淆还原（分块打乱 / 还原）
     @Volatile var askUserEnabled: Boolean = true, // 询问用户（选项卡）：模型缺信息时弹卡片问，可随时关掉
+    @Volatile var artifactEnabled: Boolean = true, // 对话产物工具（保存/列表/读取/搜索/按行编辑）：默认开，关闭后不下发这 5 个工具定义
     @Volatile var ttsToolEnabled: Boolean = false, // 语音合成工具（模型可主动调 synthesize_speech 生成语音卡片）：默认关
     @Volatile var mapEnabled: Boolean = false, // 地图技能（腾讯位置服务：搜地点/查路线/调起导航）：默认关，需在全局设置填 API Key
     @Volatile var mapProEnabled: Boolean = false, // 地图（详细版，给大模型用）：map_pro_* 全套腾讯 WebService 工具，和上一条共用同一个 Key
@@ -301,6 +303,7 @@ data class AppConfig(
         .put("VideoGenerationEnabled", videoGenerationEnabled)
         .put("BrowserEnabled", browserEnabled)
         .put("SubagentEnabled", subagentEnabled)
+        .put("AskModel2Enabled", askModel2Enabled)
         .put("OpenAppEnabled", openAppEnabled)
         .put("AdbEnabled", adbEnabled)
         .put("ImageScrambleEnabled", imageScrambleEnabled)
@@ -309,6 +312,7 @@ data class AppConfig(
         .put("AudioSampleRate", audioSampleRate)
         .put("AudioNoiseSuppress", audioNoiseSuppress)
         .put("AskUserEnabled", askUserEnabled)
+        .put("ArtifactEnabled", artifactEnabled)
         .put("TtsToolEnabled", ttsToolEnabled)
         .put("MapEnabled", mapEnabled)
         .put("MapProEnabled", mapProEnabled)
@@ -394,6 +398,7 @@ data class AppConfig(
             videoGenerationEnabled = o.optBoolean("VideoGenerationEnabled", false),
             browserEnabled = o.optBoolean("BrowserEnabled", false),
             subagentEnabled = o.optBoolean("SubagentEnabled", false),
+            askModel2Enabled = o.optBoolean("AskModel2Enabled", false),
             openAppEnabled = o.optBoolean("OpenAppEnabled", false),
             adbEnabled = o.optBoolean("AdbEnabled", false),
             imageScrambleEnabled = o.optBoolean("ImageScrambleEnabled", false),
@@ -402,6 +407,7 @@ data class AppConfig(
             audioSampleRate = if (o.optInt("AudioSampleRate", 16000) == 44100) 44100 else 16000,
             audioNoiseSuppress = o.optBoolean("AudioNoiseSuppress", true),
             askUserEnabled = o.optBoolean("AskUserEnabled", true),
+            artifactEnabled = o.optBoolean("ArtifactEnabled", true),
             ttsToolEnabled = o.optBoolean("TtsToolEnabled", false),
             mapEnabled = o.optBoolean("MapEnabled", false),
             mapProEnabled = o.optBoolean("MapProEnabled", false),

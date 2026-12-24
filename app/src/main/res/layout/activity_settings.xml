@@ -842,12 +842,12 @@
                 <TextView
                     style="@style/FieldLabel"
                     android:layout_marginTop="8dp"
-                    android:text="文本附件整篇进对话的字符上限（1000~20000000，默认 200000）" />
+                    android:text="文本附件整篇进对话的字符上限（仅开启「对话产物」时生效；1000~20000000，默认 200000）" />
 
                 <EditText
                     android:id="@+id/etAttachInlineChars"
                     style="@style/FieldInput"
-                    android:hint="超过就不整篇发给模型，改成存进「对话产物」让模型按行读/改；作文这类大文件可调大"
+                    android:hint="仅开启「对话产物」时生效：超过就存进产物按行读/改；关闭后文本附件整篇发送"
                     android:inputType="number" />
 
                 <TextView

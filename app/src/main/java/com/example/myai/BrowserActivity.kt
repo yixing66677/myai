@@ -42,6 +42,16 @@ class BrowserActivity : AppCompatActivity() {
         handleScanText(text)
     }
 
+    /** 浏览历史：选中一条后把 URL 带回当前浏览器继续打开。 */
+    private val historyLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        val url = result.data?.getStringExtra(BrowserHistoryActivity.EXTRA_OPEN_URL)?.trim().orEmpty()
+        if (url.isEmpty()) return@registerForActivityResult
+        b.etAddr.setText(url)
+        resetLoading()
+        b.web.loadUrl(url)
+    }
+
     private fun handleScanText(text: String) {
         val url = when {
             text.startsWith("http://", true) || text.startsWith("https://", true) -> text
@@ -78,6 +88,7 @@ class BrowserActivity : AppCompatActivity() {
     private var appliedUa = ""
     // 交回模式：模型让用户处理验证码/登录时由 BrowserHandoff 拉起，顶部显示「完成并交回模型」。
     private var handoff = false
+    private var lastMainFrameFailed = false
     private var handoffResolved = false
     private var handoffUrl = ""
     // 预览模式：把模型生成的 HTML 直接喂给 WebView（本地内容，不走网络、不写缓存）。
@@ -214,6 +225,10 @@ class BrowserActivity : AppCompatActivity() {
                     R.id.menu_send_model2_links -> { grabAndReturn(compress = true, withLinks = true); true }
                     R.id.menu_browse_attach -> { openDocPicker(); true }
                     R.id.menu_scan -> { scanLauncher.launch(ScanActivity.intent(this)); true }
+                    R.id.menu_browser_history -> {
+                        historyLauncher.launch(Intent(this, BrowserHistoryActivity::class.java))
+                        true
+                    }
                     R.id.menu_browser_settings -> {
                         startActivity(android.content.Intent(this, BrowserSettingsActivity::class.java))
                         true
@@ -281,11 +296,13 @@ class BrowserActivity : AppCompatActivity() {
                 return null
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                lastMainFrameFailed = false
                 resetLoading()
             }
             // 主文档加载失败时进度条往往停在半路，不收尾就会一直转圈让人以为还在加载。
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: android.webkit.WebResourceError) {
                 if (req.isForMainFrame) {
+                    lastMainFrameFailed = true
                     hideLoading()
                     android.widget.Toast.makeText(
                         this@BrowserActivity, "页面加载失败：${err.description}", android.widget.Toast.LENGTH_SHORT
@@ -295,6 +312,17 @@ class BrowserActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 hideLoading()
                 if (!preview && b.etAddr.text.isNullOrEmpty()) b.etAddr.setText(url ?: "")
+                // 正常浏览的 http/https 页面记入浏览历史；预览生成的 HTML、浏览附件、登录交回页都不记。
+                if (!preview && !handoff && !docView && !pagesPreview && !sheetPreview && !lastMainFrameFailed) {
+                    val pageUrl = url?.trim().orEmpty()
+                    if (pageUrl.startsWith("http://", true) || pageUrl.startsWith("https://", true)) {
+                        com.example.myai.data.BrowserHistoryStore.record(
+                            this@BrowserActivity,
+                            pageUrl,
+                            view.title?.takeIf { it.isNotBlank() } ?: b.web.title
+                        )
+                    }
+                }
                 // 导航/重载会清掉注入的 CSS，故在新页面落地后重放当前缩放。
                 if (pageZoomPct != 100) applyPageZoom()
                 // 预览本地生成页时禁掉横向溢出：手指斜一点上下滑，页面不会跟着左右飘。

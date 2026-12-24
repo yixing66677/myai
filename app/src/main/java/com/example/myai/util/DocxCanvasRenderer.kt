@@ -16,8 +16,10 @@ import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
 import android.text.style.LeadingMarginSpan
+import android.text.style.LineHeightSpan
 import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
+import android.text.style.UnderlineSpan
 import org.w3c.dom.Element
 import java.io.ByteArrayOutputStream
 import java.util.Base64
@@ -27,6 +29,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 object DocxCanvasRenderer {
@@ -58,7 +61,18 @@ object DocxCanvasRenderer {
     internal data class DocumentSection(
         val page: PageSetup,
         val breakType: String,
-        val blocks: List<DocumentBlock>
+        val blocks: List<DocumentBlock>,
+        val headerDefault: List<DocBinary.Para> = emptyList(),
+        val headerFirst: List<DocBinary.Para> = emptyList(),
+        val headerEven: List<DocBinary.Para> = emptyList(),
+        val footerDefault: List<DocBinary.Para> = emptyList(),
+        val footerFirst: List<DocBinary.Para> = emptyList(),
+        val footerEven: List<DocBinary.Para> = emptyList(),
+        val headerDistance: Float = 42.5f,
+        val footerDistance: Float = 49.6f,
+        val titlePage: Boolean = false,
+        val evenAndOdd: Boolean = false,
+        val pageStart: Int? = null
     )
 
     internal data class DocumentModel(
@@ -133,7 +147,10 @@ object DocxCanvasRenderer {
         for (section in model.sections) {
             for (block in section.blocks) {
                 when (block) {
-                    is DocumentBlock.Paragraph -> out.add(block.para)
+                    is DocumentBlock.Paragraph -> {
+                        out.add(block.para)
+                        for (tb in block.para.textBoxes) out.addAll(tb.paragraphs)
+                    }
                     is DocumentBlock.Table -> {
                         val maxHeight = (section.page.contentHeight - 4f).coerceAtLeast(1f)
                         DocxTableRenderer.renderEach(block.table, maxHeight) { image ->
@@ -174,22 +191,73 @@ object DocxCanvasRenderer {
         val numbering = Numbering(pkg)
         val counters = HashMap<String, IntArray>()
         val notes = ArrayList<String>()
+        val styles = DocxStyleSheet.parse(pkg)
+        val evenAndOdd = pkg.xml("word/settings.xml")?.documentElement?.child("evenAndOddHeaders")
+            ?.let { onOffElement(it) } ?: false
         val sections = ArrayList<DocumentSection>()
+        val hfCache = HashMap<String, List<DocBinary.Para>>()
 
-        fun parseRange(start: Int, end: Int, page: PageSetup): List<DocumentBlock> {
+        fun parseHfPart(path: String): List<DocBinary.Para> {
+            hfCache[path]?.let { return it }
+            val partDoc = pkg.xml(path) ?: return emptyList()
+            val partRels = runCatching { pkg.relationships(path) }.getOrDefault(emptyMap())
+            val hfCounters = HashMap<String, IntArray>()
+            val list = ArrayList<DocBinary.Para>()
+            fun collect(el: Element) {
+                for (child in el.childElements()) {
+                    when (child.localName) {
+                        "p" -> list.addAll(parseParagraph(
+                            child, partRels, pkg, numbering, hfCounters, notes, false,
+                            styles, 0f, true
+                        ))
+                        "sdt" -> child.child("sdtContent")?.let { collect(it) }
+                        "tbl" -> Unit
+                    }
+                }
+            }
+            collect(partDoc.documentElement)
+            val result = if (list.all { it.spans.all { s -> s.text.isBlank() && s.image == null && s.imageBitmap == null } }) {
+                emptyList()
+            } else list
+            hfCache[path] = result
+            return result
+        }
+
+        fun refPath(sect: Element?, tag: String): Map<String, String> {
+            val out = HashMap<String, String>()
+            if (sect == null) return out
+            for (ref in sect.children(tag)) {
+                val type = ref.attr("type").lowercase().ifBlank { "default" }
+                val id = ref.attr("r:id").ifBlank { ref.attr("id") }
+                val path = rels[id]
+                if (path != null) out[type] = path else out[type] = ""
+            }
+            return out
+        }
+
+        fun parseRange(start: Int, end: Int, page: PageSetup, gridPitchPt: Float): List<DocumentBlock> {
             val blocks = ArrayList<DocumentBlock>()
             var pageBreakNext = false
             for (index in start until end) {
                 val node = nodes[index]
                 when (node.localName) {
                     "p" -> {
-                        val parsed = parseParagraph(node, rels, pkg, numbering, counters, notes, pageBreakNext)
-                        val markers = parsed.filter { it.pageBreakBefore && it.spans.all { s -> s.text.isBlank() && s.image == null && s.imageBitmap == null } }
+                        val parsed = parseParagraph(
+                            node, rels, pkg, numbering, counters, notes, pageBreakNext, styles, gridPitchPt
+                        )
+                        val isSectBreak = node.child("pPr")?.child("sectPr") != null
+                        if (isSectBreak && parsed.all { it.spans.all { s -> s.text.isBlank() && s.image == null && s.imageBitmap == null } }) {
+                            // 纯分节用的空段落不占正文高度，避免目录刚好占满一页时被它挤出一张空白页
+                            continue
+                        }
+                        val markers = parsed.filter {
+                            it.pageBreakBefore && it.spans.all { s -> s.text.isBlank() && s.image == null && s.imageBitmap == null }
+                        }
                         blocks.addAll(parsed.filterNot { it in markers }.map { DocumentBlock.Paragraph(it) })
                         pageBreakNext = markers.isNotEmpty()
                     }
                     "tbl" -> blocks.add(DocumentBlock.Table(DocxTableRenderer.prepare(
-                        node, rels, pkg, numbering, counters, notes, page.contentWidth
+                        node, rels, pkg, numbering, counters, notes, page.contentWidth, styles
                     )))
                     "sectPr" -> Unit
                     else -> notes.add("DOCX 含未原生绘制的正文节点 ${node.localName}")
@@ -198,23 +266,58 @@ object DocxCanvasRenderer {
             return blocks
         }
 
+        val specs = ArrayList<Pair<Element?, IntRange>>()
         if (sectionEnds.isEmpty()) {
-            val page = pageSetup(bodySect)
-            sections.add(DocumentSection(page, "nextPage", parseRange(0, nodes.size, page)))
+            specs.add(bodySect to (0 until nodes.size))
         } else {
             var start = 0
-            for ((sectionIndex, endIndex) in sectionEnds.withIndex()) {
+            for (endIndex in sectionEnds) {
                 val sect = nodes[endIndex].child("pPr")?.child("sectPr")
-                val page = pageSetup(sect)
-                val breakType = sect?.child("type")?.attr("val")?.lowercase().orEmpty().ifBlank { "nextPage" }
-                sections.add(DocumentSection(page, breakType, parseRange(start, endIndex + 1, page)))
+                specs.add(sect to (start until (endIndex + 1)))
                 start = endIndex + 1
             }
-            val page = pageSetup(bodySect)
-            val breakType = bodySect?.child("type")?.attr("val")?.lowercase().orEmpty().ifBlank { "nextPage" }
-            sections.add(DocumentSection(page, breakType, parseRange(start, nodes.size, page)))
+            specs.add(bodySect to (start until nodes.size))
+        }
+        val headerPaths = HashMap<String, String>()
+        val footerPaths = HashMap<String, String>()
+        for ((sect, range) in specs) {
+            headerPaths.putAll(refPath(sect, "headerReference"))
+            footerPaths.putAll(refPath(sect, "footerReference"))
+            val page = pageSetup(sect)
+            val breakType = sect?.child("type")?.attr("val")?.lowercase().orEmpty().ifBlank { "nextPage" }
+            val gridPitch = sect?.child("docGrid")?.attrInt("linePitch", 0)?.let { if (it > 0) it / 20f else 0f } ?: 0f
+            val pgMar = sect?.child("pgMar")
+            val headerDist = (pgMar?.attrInt("header", 851) ?: 851) / 20f
+            val footerDist = (pgMar?.attrInt("footer", 992) ?: 992) / 20f
+            val titlePage = sect?.child("titlePg")?.let { onOffElement(it) } ?: false
+            val pageStart = sect?.child("pgNumType")?.attr("start")?.toIntOrNull()
+            fun hf(pathMap: Map<String, String>, type: String): List<DocBinary.Para> {
+                val path = pathMap[type]?.takeIf { it.isNotBlank() } ?: return emptyList()
+                return parseHfPart(path)
+            }
+            sections.add(DocumentSection(
+                page = page,
+                breakType = breakType,
+                blocks = parseRange(range.first, range.last + 1, page, gridPitch),
+                headerDefault = hf(headerPaths, "default"),
+                headerFirst = hf(headerPaths, "first"),
+                headerEven = hf(headerPaths, "even"),
+                footerDefault = hf(footerPaths, "default"),
+                footerFirst = hf(footerPaths, "first"),
+                footerEven = hf(footerPaths, "even"),
+                headerDistance = headerDist,
+                footerDistance = footerDist,
+                titlePage = titlePage,
+                evenAndOdd = evenAndOdd,
+                pageStart = pageStart
+            ))
         }
         return DocumentModel(sections, notes)
+    }
+
+    private fun onOffElement(e: Element): Boolean {
+        val v = e.attr("val").lowercase()
+        return v != "0" && v != "false" && v != "off"
     }
 
     internal fun pageSetup(sectPr: Element?): PageSetup {
@@ -238,94 +341,298 @@ object DocxCanvasRenderer {
         numbering: Numbering,
         counters: MutableMap<String, IntArray>,
         notes: MutableList<String>,
-        forcePageBreak: Boolean
+        forcePageBreak: Boolean,
+        styles: DocxStyleSheet = DocxStyleSheet.empty(),
+        gridPitchPt: Float = 0f,
+        dynamicPageFields: Boolean = false
     ): List<DocBinary.Para> {
         val pPr = p.child("pPr")
-        val jc = when (pPr?.child("jc")?.attr("val")?.lowercase()) {
-            "center" -> 1
-            "right" -> 2
-            "both", "distribute" -> 3
-            else -> 0
-        }
-        val ind = pPr?.child("ind")
-        val left = ind?.attrInt("left", 0) ?: 0
-        val first = when {
-            ind?.hasAttribute("firstLine") == true -> ind.attrInt("firstLine", 0)
-            ind?.hasAttribute("hanging") == true -> -ind.attrInt("hanging", 0)
-            else -> 0
-        }
-        val spacing = pPr?.child("spacing")
-        val before = spacing?.attrInt("before", 0) ?: 0
-        val after = spacing?.attrInt("after", 0) ?: 0
-        val numPr = pPr?.child("numPr")
-        val numId = numPr?.child("numId")?.attr("val").orEmpty()
-        val ilvl = numPr?.child("ilvl")?.attrInt("val", 0) ?: 0
+        val pStyleId = styles.paragraphStyleId(pPr)
+        val markProps = styles.resolveMarkRPr(pStyleId, pPr)
+        val props = styles.resolvePProps(pStyleId, pPr, markProps.size)
+        val jc = props.jc
+        val left = props.indLeft
+        val first = props.indFirst
+        val before = props.before
+        val after = props.after
+        val numId = props.numId
+        val ilvl = props.ilvl
         val numbered = numbering.prefix(numId, ilvl, counters)
         val level = if (numbered != null || numId.isEmpty()) 0 else ilvl + 1
         val defaultPr = pPr?.child("rPr")
         val spans = ArrayList<DocBinary.Span>()
-        if (numbered != null) spans.add(DocBinary.Span(numbered))
-        val pageBreakBefore = pPr?.child("pageBreakBefore")?.let {
-            it.attr("val").ifBlank { "1" } !in setOf("0", "false", "off")
-        } ?: false
-        var pendingBreak = forcePageBreak || pageBreakBefore
+        if (numbered != null) {
+            spans.add(DocBinary.Span(
+                numbered,
+                bold = markProps.bold,
+                italic = markProps.italic,
+                size = markProps.size,
+                color = markProps.color,
+                fontName = mapFontName(markProps.fontName),
+                underline = markProps.underline
+            ))
+        }
+        var pendingBreak = forcePageBreak || props.pageBreakBefore
         val out = ArrayList<DocBinary.Para>()
         val paragraphHasDrawing = p.descendants("drawing").isNotEmpty()
+        val floatingBoxes = ArrayList<DocBinary.TextBox>()
+        var boxesAttached = false
+
+        data class FieldState(
+            var instr: String = "",
+            var dynamicToken: String? = null,
+            var inResult: Boolean = false,
+            var emitted: Boolean = false
+        )
+        val fieldStack = ArrayDeque<FieldState>()
+
+        fun computeLineHeight(): Float {
+            val visibleSpans = spans.filter { it.image == null && it.imageBitmap == null && it.text.isNotEmpty() }
+            val hasVisibleText = visibleSpans.any { it.text.isNotBlank() }
+            val maxSize = visibleSpans.maxOfOrNull { it.size } ?: markProps.size
+            val pStyleExplicit = !pStyleId.isNullOrBlank()
+            if (props.lineRule == 1) {
+                val fixed = props.line / 20f
+                return if (fixed > 0f) fixed else (maxSize * 1.15).toFloat()
+            }
+            if (props.lineRule == 2) {
+                val fixed = props.line / 20f
+                val single = (maxSize * 1.15).toFloat()
+                return if (fixed > 0f) max(fixed, single) else single
+            }
+            if (dynamicPageFields && !props.snapToGrid) {
+                return (maxSize * 1.15).toFloat()
+            }
+            val mult = if (props.line > 0) props.line / 240f else 1f
+            if (props.line > 0 && pStyleExplicit && props.snapToGrid && gridPitchPt > 0f) {
+                val need = maxSize.toFloat() * mult
+                val lines = ceil(need / gridPitchPt - 0.001f).coerceAtLeast(1f)
+                return lines * gridPitchPt
+            }
+            // WPS 对无样式的大字号文本（如封面 36pt 标题）按单倍行高排，避免两行标题被拉开。
+            if (hasVisibleText && !pStyleExplicit && maxSize >= 28.0 && mult > 1f) {
+                return (maxSize * 1.3).toFloat()
+            }
+            val factor = if (hasVisibleText && maxSize >= 28.0) 1.3f else 1.15f
+            return (maxSize * factor * mult).toFloat()
+        }
 
         fun flush() {
-            val hasContent = spans.any { !it.text.isBlank() || it.image != null || it.imageBitmap != null }
-            if (hasContent || pendingBreak) {
-                out.add(DocBinary.Para(
-                    ArrayList(spans), jc, left, first, before, after, level,
-                    false, false, pageBreakBefore = pendingBreak
-                ))
-                spans.clear()
-                pendingBreak = false
+            val lineHeight = computeLineHeight()
+            val boxes = if (!boxesAttached && floatingBoxes.isNotEmpty()) {
+                boxesAttached = true
+                ArrayList(floatingBoxes)
+            } else emptyList()
+            out.add(DocBinary.Para(
+                ArrayList(spans), jc, left, first, before, after, level,
+                false, false,
+                pageBreakBefore = pendingBreak,
+                lineHeightPt = lineHeight,
+                defaultSize = markProps.size,
+                tabs = props.tabs,
+                borderBottomPt = props.borderBottom?.widthPt ?: 0f,
+                borderBottomColor = props.borderBottom?.color,
+                textBoxes = boxes
+            ))
+            spans.clear()
+            pendingBreak = false
+        }
+
+        fun addText(text: String, rPr: Element?) {
+            if (text.isEmpty()) return
+            spans.add(makeSpan(text, rPr, pStyleId, styles))
+        }
+
+        fun handleRunChild(node: Element, rPr: Element?) {
+            when (node.localName) {
+                "AlternateContent" -> {
+                    val pick = node.children("Choice").firstOrNull() ?: node.child("Fallback")
+                    pick?.childElements()?.forEach { handleRunChild(it, rPr) }
+                }
+                "Choice", "Fallback" -> node.childElements().forEach { handleRunChild(it, rPr) }
+                "t" -> {
+                    val top = fieldStack.lastOrNull()
+                    if (top != null && top.dynamicToken != null) {
+                        if (top.inResult && !top.emitted) {
+                            addText(top.dynamicToken!!, rPr)
+                            top.emitted = true
+                        }
+                    } else {
+                        addText(node.textContent, rPr)
+                    }
+                }
+                "tab" -> {
+                    val top = fieldStack.lastOrNull()
+                    if (top == null || top.dynamicToken == null) addText("\t", rPr)
+                }
+                "br" -> {
+                    if (node.attr("type") == "page") {
+                        if (spans.isNotEmpty()) flush()
+                        pendingBreak = true
+                    } else addText("\n", rPr)
+                }
+                "cr" -> addText("\n", rPr)
+                "fldChar" -> {
+                    when (node.attr("fldCharType").lowercase()) {
+                        "begin" -> fieldStack.addLast(FieldState())
+                        "separate" -> fieldStack.lastOrNull()?.inResult = true
+                        "end" -> {
+                            val f = fieldStack.removeLastOrNull()
+                            if (f != null && f.dynamicToken != null && !f.emitted) {
+                                addText(f.dynamicToken!!, rPr)
+                                f.emitted = true
+                            }
+                        }
+                    }
+                }
+                "instrText" -> {
+                    val f = fieldStack.lastOrNull()
+                    if (f != null) {
+                        f.instr += node.textContent
+                        if (dynamicPageFields && f.dynamicToken == null) {
+                            f.dynamicToken = pageFieldToken(f.instr)
+                        }
+                    }
+                }
+                "drawing" -> {
+                    val textBox = parseTextBox(node, rels, pkg, numbering, notes, styles)
+                    if (textBox != null) {
+                        floatingBoxes.add(textBox)
+                    } else imageSpan(node, rels, pkg, notes)?.let { spans.add(it) }
+                }
+                "pict" -> if (!paragraphHasDrawing) imageSpan(node, rels, pkg, notes)?.let { spans.add(it) }
+                "noBreakHyphen" -> addText("-", rPr)
+                "softHyphen" -> addText("\u00AD", rPr)
             }
         }
 
         fun readRun(r: Element, inherited: Element?) {
             val rPr = r.child("rPr") ?: inherited
-            for (node in r.childElements()) {
-                when (node.localName) {
-                    "t" -> spans.add(makeSpan(node.textContent, rPr))
-                    "tab" -> spans.add(makeSpan("\t", rPr))
-                    "br" -> {
-                        if (node.attr("type") == "page") {
-                            flush()
-                            pendingBreak = true
-                        } else spans.add(makeSpan("\n", rPr))
-                    }
-                    "cr" -> spans.add(makeSpan("\n", rPr))
-                    "drawing" -> imageSpan(node, rels, pkg, notes)?.let { spans.add(it) }
-                    "pict" -> if (!paragraphHasDrawing) imageSpan(node, rels, pkg, notes)?.let { spans.add(it) }
-                    "noBreakHyphen" -> spans.add(makeSpan("-", rPr))
-                    "softHyphen" -> spans.add(makeSpan("\u00AD", rPr))
+            for (node in r.childElements()) handleRunChild(node, rPr)
+        }
+
+        fun readInline(node: Element) {
+            when (node.localName) {
+                "r" -> readRun(node, defaultPr)
+                "hyperlink", "ins", "smartTag", "sdt", "sdtContent" -> {
+                    for (child in node.childElements()) readInline(child)
                 }
+                "fldSimple" -> {
+                    val token = if (dynamicPageFields) pageFieldToken(node.attr("instr")) else null
+                    if (token != null) {
+                        val firstRunPr = node.descendants("r").firstOrNull()?.child("rPr") ?: defaultPr
+                        addText(token, firstRunPr)
+                    } else {
+                        for (child in node.childElements()) readInline(child)
+                    }
+                }
+                "AlternateContent" -> {
+                    val pick = node.children("Choice").firstOrNull() ?: node.child("Fallback")
+                    pick?.childElements()?.forEach { readInline(it) }
+                }
+                "Choice", "Fallback" -> node.childElements().forEach { readInline(it) }
+                else -> Unit
             }
         }
 
         for (node in p.childElements()) {
-            when (node.localName) {
-                "r" -> readRun(node, defaultPr)
-                "hyperlink", "ins", "smartTag", "sdtContent", "fldSimple" -> {
-                    for (r in node.descendants("r")) readRun(r, defaultPr)
-                }
-            }
+            if (node.localName == "pPr") continue
+            readInline(node)
         }
         flush()
         return out
     }
 
-    private fun makeSpan(text: String, rPr: Element?): DocBinary.Span {
-        val bold = rPr?.child("b")?.let { it.attr("val").ifBlank { "1" } !in setOf("0", "false", "off") } ?: false
-        val italic = rPr?.child("i")?.let { it.attr("val").ifBlank { "1" } !in setOf("0", "false", "off") } ?: false
-        val size = rPr?.child("sz")?.attr("val")?.toDoubleOrNull()?.div(2.0)?.takeIf { it > 0 } ?: 11.0
-        val color = rPr?.child("color")?.attr("val")?.takeIf { it.length == 6 }?.let {
-            runCatching { it.toLong(16).toInt() or 0xFF000000.toInt() }.getOrNull()
+    private fun pageFieldToken(instr: String): String? {
+        val s = " " + instr.trim().uppercase().replace(Regex("\\s+"), " ") + " "
+        return when {
+            s.contains(" NUMPAGES ") -> "\u0002"
+            s.contains(" PAGE ") -> "\u0001"
+            else -> null
         }
-        val font = rPr?.child("rFonts")?.let { it.attr("ascii").ifBlank { it.attr("hAnsi") } }
-        return DocBinary.Span(text, bold = bold, italic = italic, size = size, color = color, fontName = font)
+    }
+
+    private fun parseTextBox(
+        node: Element,
+        rels: Map<String, String>,
+        pkg: OoxmlPackage,
+        numbering: Numbering,
+        notes: MutableList<String>,
+        styles: DocxStyleSheet
+    ): DocBinary.TextBox? {
+        val txbx = node.descendants("txbxContent").firstOrNull() ?: return null
+        val anchor = node.descendants("anchor").firstOrNull()
+        val inline = node.descendants("inline").firstOrNull()
+        val container = anchor ?: inline
+        val extent = container?.child("extent") ?: node.descendants("extent").firstOrNull()
+        val widthPt = (extent?.attrLong("cx", 0L) ?: 0L) / EMU_PER_PT
+        val heightPt = (extent?.attrLong("cy", 0L) ?: 0L) / EMU_PER_PT
+        var offsetX = 0f
+        var offsetY = 0f
+        if (anchor != null) {
+            val hOff = anchor.child("positionH")?.child("posOffset")?.textContent?.trim()?.toLongOrNull() ?: 0L
+            val vOff = anchor.child("positionV")?.child("posOffset")?.textContent?.trim()?.toLongOrNull() ?: 0L
+            offsetX = hOff / EMU_PER_PT
+            offsetY = vOff / EMU_PER_PT
+        }
+        val bodyPr = node.descendants("bodyPr").firstOrNull()
+        val padLeft = (bodyPr?.attrLong("lIns", 91440L) ?: 91440L) / EMU_PER_PT
+        val padRight = (bodyPr?.attrLong("rIns", 91440L) ?: 91440L) / EMU_PER_PT
+        val padTop = (bodyPr?.attrLong("tIns", 45720L) ?: 45720L) / EMU_PER_PT
+        val padBottom = (bodyPr?.attrLong("bIns", 45720L) ?: 45720L) / EMU_PER_PT
+        val ln = node.descendants("spPr").firstOrNull()?.child("ln")
+            ?: node.descendants("ln").firstOrNull()
+        val borderW: Float
+        val borderColor: Int?
+        if (ln == null || ln.child("noFill") != null) {
+            borderW = 0f
+            borderColor = null
+        } else {
+            val emu = ln.attrLong("w", 0L)
+            borderW = if (emu > 0L) emu / EMU_PER_PT else 0.75f
+            borderColor = ln.descendants("srgbClr").firstOrNull()?.attr("val")
+                ?.takeIf { it.length == 6 }?.let { parseColor(it, Color.BLACK) }
+        }
+        val inner = ArrayList<DocBinary.Para>()
+        val innerCounters = HashMap<String, IntArray>()
+        for (child in txbx.childElements()) {
+            if (child.localName == "p") {
+                inner.addAll(parseParagraph(child, rels, pkg, numbering, innerCounters, notes, false, styles, 0f, false))
+            }
+        }
+        if (inner.isEmpty() || widthPt <= 0f || heightPt <= 0f) return null
+        return DocBinary.TextBox(
+            inner, offsetX, offsetY, widthPt, heightPt,
+            padLeft, padRight, padTop, padBottom,
+            borderW = borderW, borderColor = borderColor
+        )
+    }
+
+    private fun mapFontName(name: String?): String? {
+        if (name.isNullOrBlank()) return null
+        val lower = name.lowercase()
+        return when {
+            lower.contains("黑") || lower.contains("雅黑") || lower.contains("等线") ||
+                lower.contains("arial") || lower.contains("calibri") || lower.contains("helvetica") ||
+                lower.contains("segoe") -> "sans-serif"
+            lower.contains("宋") || lower.contains("明") || lower.contains("楷") ||
+                lower.contains("仿宋") || lower.contains("times") || lower.contains("georgia") ||
+                lower.contains("cambria") || lower.contains("simsun") -> "serif"
+            else -> name
+        }
+    }
+
+    private fun makeSpan(text: String, rPr: Element?, pStyleId: String?, styles: DocxStyleSheet): DocBinary.Span {
+        val rp = styles.resolveRunRPr(pStyleId, rPr)
+        return DocBinary.Span(
+            text,
+            bold = rp.bold,
+            italic = rp.italic,
+            size = rp.size,
+            color = rp.color,
+            fontName = mapFontName(rp.fontName),
+            underline = rp.underline
+        )
     }
 
     private fun imageSpan(node: Element, rels: Map<String, String>, pkg: OoxmlPackage, notes: MutableList<String>): DocBinary.Span? {
@@ -750,8 +1057,31 @@ object DocxCanvasRenderer {
             val before: Float,
             val after: Float,
             val bulletIndent: Float,
-            val bulletSize: Float
+            val bulletSize: Float,
+            val lineHeight: Float = 0f
         )
+
+        private class FixedLineHeightSpan(private val height: Int) : LineHeightSpan {
+            override fun chooseHeight(
+                text: CharSequence?, start: Int, end: Int, spanstartv: Int, lineHeight: Int,
+                fm: Paint.FontMetricsInt
+            ) {
+                if (height <= 0) return
+                val have = fm.descent - fm.ascent
+                if (have > 0) {
+                    val ratio = height.toFloat() / have
+                    fm.ascent = (fm.ascent * ratio).toInt()
+                    fm.descent = fm.ascent + height
+                    fm.top = fm.ascent
+                    fm.bottom = fm.descent
+                } else {
+                    fm.ascent = -height
+                    fm.descent = 0
+                    fm.top = -height
+                    fm.bottom = 0
+                }
+            }
+        }
 
         private class IndentSpan(private val first: Int, private val rest: Int) : LeadingMarginSpan {
             override fun getLeadingMargin(firstLine: Boolean): Int = if (firstLine) first else rest
@@ -772,6 +1102,12 @@ object DocxCanvasRenderer {
         private var pageHasContent = false
         private var pageIndex = 0
         private var truncated = false
+        private var activeSection: DocumentSection? = null
+        private var pageSection: DocumentSection? = null
+        private var pageNumberNo = 1
+        private var currentPageNo = 1
+        private var sectionFirstPagePending = true
+        private var currentPageIsSectionFirst = true
 
         fun render(): DocCanvasRenderer.Result {
             if (model.sections.none { it.blocks.isNotEmpty() }) notes.add("正文是空的")
@@ -779,9 +1115,15 @@ object DocxCanvasRenderer {
             try {
                 for ((sectionIndex, section) in model.sections.withIndex()) {
                     if (out.size >= limit) { truncated = true; break }
-                    if (sectionIndex > 0 && !canContinue(section)) {
+                    val continues = sectionIndex > 0 && canContinue(section)
+                    if (sectionIndex > 0 && !continues) {
                         finishPage()
                         page = null
+                    }
+                    activeSection = section
+                    if (!continues) {
+                        sectionFirstPagePending = true
+                        section.pageStart?.let { pageNumberNo = it }
                     }
                     for (block in section.blocks) {
                         if (out.size >= limit) { truncated = true; break }
@@ -828,6 +1170,9 @@ object DocxCanvasRenderer {
             y = setup.top
             pageOpen = true
             pageHasContent = false
+            pageSection = activeSection
+            currentPageNo = pageNumberNo
+            currentPageIsSectionFirst = sectionFirstPagePending
         }
 
         private fun finishPage() {
@@ -840,10 +1185,19 @@ object DocxCanvasRenderer {
                 return
             }
             val image = bitmap ?: return
+            val c = canvas
+            val setup = page
+            val sec = pageSection
+            if (c != null && setup != null && sec != null) {
+                drawHeaderFooter(c, sec, setup)
+            }
             val jpg = ByteArrayOutputStream()
             image.compress(Bitmap.CompressFormat.JPEG, 92, jpg)
             out[pageIndex] = jpg.toByteArray()
             pageIndex++
+            pageNumberNo++
+            if (pageSection != null) sectionFirstPagePending = false
+            pageSection = null
             image.recycle()
             bitmap = null
             canvas = null
@@ -873,6 +1227,10 @@ object DocxCanvasRenderer {
                 drawImageParagraph(p, singleImage, setup)
                 return
             }
+            if (p.tabs.isNotEmpty() && p.spans.any { it.text.contains('\t') } && p.spans.none { it.image != null || it.imageBitmap != null }) {
+                drawTabbedParagraph(p, setup)
+                return
+            }
             val bitmaps = ArrayList<Bitmap>()
             try {
                 val block = buildParagraphLayout(p, setup.contentWidth, bitmaps)
@@ -899,6 +1257,9 @@ object DocxCanvasRenderer {
                         continue
                     }
                     y += before
+                    if (line == 0 && p.textBoxes.isNotEmpty()) {
+                        drawFloatingTextBoxes(p, setup, y)
+                    }
                     canvasNow.save()
                     canvasNow.clipRect(setup.left, y, setup.left + setup.contentWidth, y + h)
                     canvasNow.translate(setup.left, y - lineTop)
@@ -1009,10 +1370,269 @@ object DocxCanvasRenderer {
             image.bitmap.recycle()
         }
 
+        private data class TabSeg(val span: DocBinary.Span, val text: String)
+
+        private fun drawHeaderFooter(c: Canvas, section: DocumentSection, setup: PageSetup) {
+            val isFirst = section.titlePage && currentPageIsSectionFirst
+            val even = section.evenAndOdd && (currentPageNo % 2 == 0)
+            val header = when {
+                isFirst -> section.headerFirst
+                even -> section.headerEven
+                else -> section.headerDefault
+            }
+            val footer = when {
+                isFirst -> section.footerFirst
+                even -> section.footerEven
+                else -> section.footerDefault
+            }
+            if (header.isNotEmpty()) {
+                var hy = section.headerDistance
+                for (p in header) {
+                    hy += drawFlowParagraph(c, p, setup, hy, setup.contentWidth, currentPageNo, currentPageNo)
+                }
+            }
+            if (footer.isNotEmpty()) {
+                val measureBitmaps = ArrayList<Bitmap>()
+                var total = 0f
+                try {
+                    for (p in footer) {
+                        val block = buildParagraphLayout(p, setup.contentWidth, measureBitmaps, currentPageNo, currentPageNo)
+                        total += block.before + block.layout.height + block.after
+                        measureBitmaps.forEach { runCatching { it.recycle() } }
+                        measureBitmaps.clear()
+                    }
+                } finally {
+                    measureBitmaps.forEach { runCatching { it.recycle() } }
+                }
+                var fy = setup.height - section.footerDistance - total
+                if (fy < setup.height * 0.72f) fy = setup.height * 0.72f
+                for (p in footer) {
+                    fy += drawFlowParagraph(c, p, setup, fy, setup.contentWidth, currentPageNo, currentPageNo)
+                }
+            }
+        }
+
+        private fun drawFlowParagraph(
+            c: Canvas,
+            p: DocBinary.Para,
+            setup: PageSetup,
+            top: Float,
+            width: Float,
+            pageNo: Int,
+            totalPages: Int
+        ): Float {
+            val bitmaps = ArrayList<Bitmap>()
+            try {
+                val block = buildParagraphLayout(p, width, bitmaps, pageNo, totalPages)
+                val contentTop = top + block.before
+                c.save()
+                c.clipRect(setup.left, contentTop - 1f, setup.left + width, contentTop + block.layout.height + 1f)
+                c.translate(setup.left, contentTop)
+                block.layout.draw(c)
+                c.restore()
+                if (p.borderBottomPt > 0f) {
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = p.borderBottomColor ?: 0xFF808080.toInt()
+                        style = Paint.Style.STROKE
+                        strokeWidth = p.borderBottomPt.coerceAtLeast(0.4f)
+                    }
+                    val lineY = contentTop + block.layout.height + 1f
+                    c.drawLine(setup.left, lineY, setup.left + setup.contentWidth, lineY, paint)
+                }
+                return block.before + block.layout.height + block.after
+            } finally {
+                bitmaps.forEach { runCatching { it.recycle() } }
+            }
+        }
+
+        private fun drawFloatingTextBoxes(p: DocBinary.Para, setup: PageSetup, anchorTopY: Float) {
+            val c = canvas ?: return
+            for (tb in p.textBoxes) {
+                val x = setup.left + tb.offsetXPt
+                val boxTop = anchorTopY + tb.offsetYPt
+                val boxW = tb.widthPt.coerceAtLeast(1f)
+                val boxH = tb.heightPt.coerceAtLeast(1f)
+                c.save()
+                c.clipRect(x, boxTop, x + boxW, boxTop + boxH)
+                c.drawRect(x, boxTop, x + boxW, boxTop + boxH, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    style = Paint.Style.FILL
+                })
+                if (tb.borderW > 0f) {
+                    c.drawRect(x, boxTop, x + boxW, boxTop + boxH, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = tb.borderColor ?: Color.BLACK
+                        style = Paint.Style.STROKE
+                        strokeWidth = tb.borderW
+                    })
+                }
+                val innerW = (boxW - tb.padLeftPt - tb.padRightPt).coerceAtLeast(1f)
+                val bottomLimit = boxTop + boxH - tb.padBottomPt
+                var cy = boxTop + tb.padTopPt
+                val bitmaps = ArrayList<Bitmap>()
+                try {
+                    for (ip in tb.paragraphs) {
+                        val block = buildParagraphLayout(ip, innerW, bitmaps, textBox = true)
+                        cy += block.before
+                        if (cy >= bottomLimit) break
+                        c.save()
+                        c.translate(x + tb.padLeftPt, cy - block.layout.getLineTop(0))
+                        block.layout.draw(c)
+                        c.restore()
+                        cy += block.layout.height + block.after
+                    }
+                } finally {
+                    bitmaps.forEach { runCatching { it.recycle() } }
+                }
+                c.restore()
+            }
+        }
+
+        private fun drawTabbedParagraph(p: DocBinary.Para, setup: PageSetup) {
+            if (p.pageBreakBefore && pageOpen && pageHasContent) newPage(setup)
+            ensurePage(setup)
+            val maxSpanSize = p.spans.maxOfOrNull { it.size } ?: 0.0
+            val maxSize = maxOf(maxSpanSize, p.defaultSize.takeIf { it > 0 } ?: 0.0).coerceAtLeast(1.0)
+            val lineH = p.lineHeightPt.takeIf { it > 0f }
+                ?: (maxSize * 1.15 * (if (p.lineSpacingMult > 0f) p.lineSpacingMult else 1.25f)).toFloat()
+            val before = p.before * TWIP_TO_PT
+            val after = p.after * TWIP_TO_PT
+            if (pageOpen && pageHasContent && y + before + lineH > setup.height - setup.bottom) newPage(setup)
+            ensurePage(setup)
+            val c = canvas ?: return
+            y += before
+            val groups = ArrayList<ArrayList<TabSeg>>()
+            var cur = ArrayList<TabSeg>()
+            for (span in p.spans) {
+                val parts = span.text.split('\t')
+                for ((i, part) in parts.withIndex()) {
+                    if (i > 0) {
+                        groups.add(cur)
+                        cur = ArrayList()
+                    }
+                    if (part.isNotEmpty()) cur.add(TabSeg(span, part))
+                }
+            }
+            groups.add(cur)
+            val groupPaints = groups.map { g -> g.map { makeSegPaint(it.span) } }
+            val basePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = maxSize.toFloat()
+                color = Color.BLACK
+                isSubpixelText = true
+            }
+            val fm = basePaint.fontMetrics
+            val baselineY = y + (lineH - (fm.descent - fm.ascent)) / 2f - fm.ascent
+            var x = setup.left + p.indLeft * TWIP_TO_PT + p.indFirst * TWIP_TO_PT
+            c.save()
+            c.clipRect(setup.left, y - 1f, setup.left + setup.contentWidth, y + lineH + 1f)
+            drawTabGroup(c, groups[0], groupPaints[0], x, baselineY)
+            x += tabGroupWidth(groups[0], groupPaints[0])
+            for (gi in 1 until groups.size) {
+                val stop = chooseTabStop(p.tabs, x - setup.left)
+                val stopX = setup.left + (stop?.posTwips ?: p.indLeft) * TWIP_TO_PT
+                val gw = tabGroupWidth(groups[gi], groupPaints[gi])
+                val gs = when (stop?.align ?: 0) {
+                    2 -> stopX - gw
+                    1 -> stopX - gw / 2f
+                    else -> stopX
+                }
+                val leader = stop?.leader ?: 0
+                if (leader > 0 && gs > x + 1f) {
+                    drawLeader(c, x + 1.5f, gs - 2f, baselineY, leader)
+                }
+                drawTabGroup(c, groups[gi], groupPaints[gi], gs, baselineY)
+                x = gs + gw
+            }
+            c.restore()
+            pageHasContent = true
+            y += lineH + after
+        }
+
+        private fun chooseTabStop(tabs: List<DocBinary.TabStop>, relX: Float): DocBinary.TabStop? {
+            for (t in tabs) {
+                if (t.posTwips * TWIP_TO_PT > relX + 0.5f) return t
+            }
+            return tabs.lastOrNull()
+        }
+
+        private fun makeSegPaint(span: DocBinary.Span): TextPaint {
+            val style = (if (span.bold) Typeface.BOLD else 0) or (if (span.italic) Typeface.ITALIC else 0)
+            val base = span.fontName?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { Typeface.create(it, Typeface.NORMAL) }.getOrNull() } ?: Typeface.DEFAULT
+            val tf = if (style != 0) Typeface.create(base, style) else base
+            return TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = span.size.coerceAtLeast(1.0).toFloat()
+                color = (span.color ?: Color.BLACK) or 0xFF000000.toInt()
+                typeface = tf
+                isSubpixelText = true
+            }
+        }
+
+        private fun tabGroupWidth(group: List<TabSeg>, paints: List<TextPaint>): Float {
+            var w = 0f
+            for (i in group.indices) w += paints[i].measureText(group[i].text)
+            return w
+        }
+
+        private fun drawTabGroup(c: Canvas, group: List<TabSeg>, paints: List<TextPaint>, startX: Float, baselineY: Float) {
+            var cx = startX
+            for (i in group.indices) {
+                val seg = group[i]
+                val paint = paints[i]
+                c.drawText(seg.text, cx, baselineY, paint)
+                val w = paint.measureText(seg.text)
+                if (seg.span.underline) {
+                    val up = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = paint.color
+                        style = Paint.Style.STROKE
+                        strokeWidth = max(0.6f, paint.textSize * 0.055f)
+                    }
+                    val uy = baselineY + max(0.8f, paint.textSize * 0.1f)
+                    c.drawLine(cx, uy, cx + w, uy, up)
+                }
+                cx += w
+            }
+        }
+
+        private fun drawLeader(c: Canvas, fromX: Float, toX: Float, baselineY: Float, leader: Int) {
+            if (toX <= fromX) return
+            when (leader) {
+                1 -> {
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.FILL }
+                    val y = baselineY - 0.8f
+                    var dx = fromX
+                    while (dx <= toX) {
+                        c.drawCircle(dx, y, 0.55f, paint)
+                        dx += 4.6f
+                    }
+                }
+                2 -> {
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 0.7f
+                    }
+                    val y = baselineY - 1f
+                    var dx = fromX
+                    while (dx < toX) {
+                        c.drawLine(dx, y, min(dx + 2.2f, toX), y, paint)
+                        dx += 4.2f
+                    }
+                }
+                3 -> {
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 0.7f
+                    }
+                    val y = baselineY + 0.8f
+                    c.drawLine(fromX, y, toX, y, paint)
+                }
+            }
+        }
+
         private fun buildParagraphLayout(
             p: DocBinary.Para,
             width: Float,
-            bitmaps: MutableList<Bitmap>
+            bitmaps: MutableList<Bitmap>,
+            pageNo: Int = 0,
+            totalPages: Int = 0,
+            textBox: Boolean = false
         ): ParagraphLayout {
             val left = p.indLeft * TWIP_TO_PT + maxOf(p.level - 1, 0) * 16.5f
             val first = p.indFirst * TWIP_TO_PT
@@ -1021,9 +1641,11 @@ object DocxCanvasRenderer {
             val restIndent = left + bulletGap
             val firstIndent = if (bullet) restIndent + first else left + first
             val ss = SpannableStringBuilder()
-            var maxSize = 10.5
+            var maxSize = p.defaultSize.takeIf { it > 0.0 } ?: 10.5
+            var hasImage = false
             for (span in p.spans) {
                 if (span.image != null || span.imageBitmap != null) {
+                    hasImage = true
                     val bmp = paragraphImage(span, width, bitmaps)
                     val start = ss.length
                     ss.append("\uFFFC")
@@ -1031,26 +1653,53 @@ object DocxCanvasRenderer {
                     continue
                 }
                 if (span.text.isEmpty()) continue
+                var text = span.text
+                if (pageNo > 0 && (text.indexOf('\u0001') >= 0 || text.indexOf('\u0002') >= 0)) {
+                    text = text.replace("\u0001", pageNo.toString())
+                        .replace("\u0002", (if (totalPages > 0) totalPages else pageNo).toString())
+                }
+                // 文本框里的楷体/宋体在 WPS 中一个半角空格约半个字宽，安卓默认字体只有约 1/4 字宽
+                if (textBox) text = text.replace(' ', '\u2002')
                 val start = ss.length
-                ss.append(span.text)
+                ss.append(text)
                 val size = span.size.coerceAtLeast(1.0)
                 maxSize = max(maxSize, size)
-                ss.setSpan(AbsoluteSizeSpan(size.toInt(), true), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (span.bold || span.italic) {
-                    val style = (if (span.bold) Typeface.BOLD else 0) or (if (span.italic) Typeface.ITALIC else 0)
+                ss.setSpan(AbsoluteSizeSpan(size.roundToInt().coerceAtLeast(1), true), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val style = (if (span.bold) Typeface.BOLD else 0) or (if (span.italic) Typeface.ITALIC else 0)
+                val family = span.fontName?.takeIf { it.isNotBlank() }
+                if (family != null) {
+                    if (style != 0) {
+                        ss.setSpan(FontFamilyStyleSpan(family, style), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    } else {
+                        ss.setSpan(TypefaceSpan(family), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                } else if (style != 0) {
                     ss.setSpan(StyleSpan(style), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 span.color?.let { ss.setSpan(ForegroundColorSpan(it or 0xFF000000.toInt()), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
-                span.fontName?.takeIf { it.isNotBlank() }?.let { ss.setSpan(TypefaceSpan(it), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                if (span.underline) {
+                    ss.setSpan(UnderlineSpan(), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
             }
-            if (ss.isEmpty()) ss.append(" ")
+            if (ss.isEmpty()) {
+                val start = ss.length
+                val ds = (p.defaultSize.takeIf { it > 0.0 } ?: maxSize).coerceAtLeast(1.0)
+                maxSize = max(maxSize, ds)
+                ss.append(" ")
+                ss.setSpan(AbsoluteSizeSpan(ds.roundToInt().coerceAtLeast(1), true), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            val lineHeight = p.lineHeightPt.takeIf { it > 0f }
+                ?: (maxSize * 1.15 * (if (p.lineSpacingMult > 0f) p.lineSpacingMult else 1.25f)).toFloat()
             ss.setSpan(IndentSpan(ceil(firstIndent).toInt(), ceil(restIndent).toInt()), 0, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (!hasImage && lineHeight > 0f) {
+                ss.setSpan(FixedLineHeightSpan(lineHeight.roundToInt().coerceAtLeast(1)), 0, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             val align = when (p.jc) {
                 1 -> Layout.Alignment.ALIGN_CENTER
                 2 -> Layout.Alignment.ALIGN_OPPOSITE
                 else -> Layout.Alignment.ALIGN_NORMAL
             }
-            val layout = StaticLayout.Builder.obtain(
+            val builder = StaticLayout.Builder.obtain(
                 ss, 0, ss.length,
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     isSubpixelText = true
@@ -1058,8 +1707,16 @@ object DocxCanvasRenderer {
                     color = Color.BLACK
                 },
                 floor(width).toInt().coerceAtLeast(1)
-            ).setAlignment(align).setLineSpacing(0f, 1.25f).build()
-            return ParagraphLayout(layout, p.before * TWIP_TO_PT, p.after * TWIP_TO_PT, left, (maxSize * 0.55).toFloat())
+            ).setAlignment(align)
+            if (hasImage) {
+                builder.setLineSpacing(0f, 1.25f)
+            } else {
+                builder.setLineSpacing(0f, 1f).setIncludePad(false)
+                if (textBox) builder.setMaxLines(1)
+                if (p.jc == 3) builder.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+            }
+            val layout = builder.build()
+            return ParagraphLayout(layout, p.before * TWIP_TO_PT, p.after * TWIP_TO_PT, left, (maxSize * 0.55).toFloat(), lineHeight)
         }
 
         private fun paragraphImage(

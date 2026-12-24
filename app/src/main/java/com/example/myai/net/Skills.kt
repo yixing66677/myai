@@ -11,7 +11,7 @@ import org.json.JSONObject
 
 object Skills {
     data class Skill(val name: String, val label: String)
-    val all = listOf(Skill("calculator", "计算器"), Skill("generate_image", "生成图片"), Skill("generate_video", "生成视频"), Skill("image_scramble", "图片混淆还原"), Skill("browser", "浏览器"), Skill("map", "地图"), Skill("map_pro", "地图（详细版）"), Skill("subagent", "子助手/子任务"), Skill("open_app", "打开应用"), Skill("adb", "ADB命令"), Skill("ask_user", "询问用户（选项卡）"), Skill("synthesize_speech", "语音合成"))
+    val all = listOf(Skill("calculator", "计算器"), Skill("generate_image", "生成图片"), Skill("generate_video", "生成视频"), Skill("image_scramble", "图片混淆还原"), Skill("browser", "浏览器"), Skill("map", "地图"), Skill("map_pro", "地图（详细版）"), Skill("subagent", "子助手/子任务"), Skill("ask_model2", "问模型2问题"), Skill("open_app", "打开应用"), Skill("adb", "ADB命令"), Skill("ask_user", "询问用户（选项卡）"), Skill("synthesize_speech", "语音合成"), Skill("artifact", "对话产物"))
 
     fun isEnabled(name: String): Boolean = when (name) {
         "calculator" -> Store.config.calculatorEnabled
@@ -22,10 +22,12 @@ object Skills {
         "map" -> Store.config.mapEnabled
         "map_pro" -> Store.config.mapProEnabled
         "subagent" -> Store.config.subagentEnabled
+        "ask_model2" -> Store.config.askModel2Enabled
         "open_app" -> Store.config.openAppEnabled
         "adb" -> Store.config.adbEnabled
         "ask_user" -> Store.config.askUserEnabled
         "synthesize_speech" -> Store.config.ttsToolEnabled
+        "artifact" -> Store.config.artifactEnabled
         else -> false
     }
 
@@ -39,10 +41,12 @@ object Skills {
             "map" -> Store.config.mapEnabled = enabled
             "map_pro" -> Store.config.mapProEnabled = enabled
             "subagent" -> Store.config.subagentEnabled = enabled
+            "ask_model2" -> Store.config.askModel2Enabled = enabled
             "open_app" -> Store.config.openAppEnabled = enabled
             "adb" -> Store.config.adbEnabled = enabled
             "ask_user" -> Store.config.askUserEnabled = enabled
             "synthesize_speech" -> Store.config.ttsToolEnabled = enabled
+            "artifact" -> Store.config.artifactEnabled = enabled
         }
     }
 
@@ -218,6 +222,7 @@ object Skills {
         if (isEnabled("map")) MapSkill.toolDefs().forEach { put(it) }
         if (isEnabled("map_pro")) MapSkill.proToolDefs().forEach { put(it) }
         // ---- 对话产物：txt / html 文件，支持按行增删改，改动会在聊天里独立成行并可在产物面板里重看 ----
+        if (isEnabled("artifact")) {
         put(JSONObject()
             .put("type", "function")
             .put("function", JSONObject()
@@ -316,6 +321,7 @@ object Skills {
                                 .put("additionalProperties", false))))
                     .put("required", JSONArray().put("id").put("ops"))
                     .put("additionalProperties", false))))
+        }
         if (isEnabled("open_app")) put(JSONObject()
             .put("type", "function")
             .put("function", JSONObject()
@@ -436,6 +442,18 @@ object Skills {
                                 .put("additionalProperties", false))))
                     .put("required", JSONArray().put("questions"))
                     .put("additionalProperties", false))))
+        if (isEnabled("ask_model2")) put(JSONObject()
+            .put("type", "function")
+            .put("function", JSONObject()
+                .put("name", "ask_model2")
+                .put("description", "向独立的模型2提问并取回正文回答（模型2思考通道 reasoning 的内容会被丢弃，不会返回给你；正文 content 原样返回）。模型2看不到当前对话历史，没有工具，不能联网/看图/生成图片视频；必须把完整问题和必要背景写进 question。适合让模型2独立解题、复核你的答案、提供第二意见或起草文本；拿到 result 后自行整合回答用户，不要每件小事都调用。返回 JSON：{status, model, result}。")
+                .put("parameters", JSONObject()
+                    .put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("question", JSONObject().put("type", "string")
+                            .put("description", "要问模型2的完整问题，含必要背景、材料或约束；模型2看不到本对话，不能只写“按上面说的做”“看看这个”")))
+                    .put("required", JSONArray().put("question"))
+                    .put("additionalProperties", false))))
     }
 
     /** subagent 工具 schema：仅当技能开启时由 ChatApi 追加；App 在工具循环里执行嵌套子对话。 */
@@ -479,6 +497,7 @@ object Skills {
             return MapSkill.execute(name, arguments)
         }
         if (name.startsWith("artifact_")) {
+            if (!isEnabled("artifact")) return JSONObject().put("error", "技能 对话产物 当前已禁用，无法调用，请不要尝试使用该工具。").toString()
             return when (name) {
                 "artifact_save" -> executeArtifactSave(arguments)
                 "artifact_list" -> executeArtifactList()
@@ -508,6 +527,7 @@ object Skills {
         if (name == "browser") return executeBrowser(arguments)
         if (name == "open_app") return executeOpenApp(arguments)
         if (name == "ask_user") return executeAskUser(arguments)
+        if (name == "ask_model2") return JSONObject().put("error", "问模型2问题需要在聊天主流程中调用").toString()
         if (name != "calculator") return JSONObject().put("error", "当前调用没有可用的模型2媒体执行环境").toString()
         return try {
             require(arguments.length <= 10000) { "参数过长" }

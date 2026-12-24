@@ -39,6 +39,7 @@ object BackupManager {
     private const val MANUAL_PREFIX = "myai_manual_"
     private const val OLD_AUTO = "myai_auto_backup"
     private const val OLD_MANUAL = "myai_manual_backup"
+    // browser_history.json 刻意不在这里：浏览历史不参与应用备份/恢复。
     private val BACKUP_FILES = listOf("model_list.json", "config.json", "sessions.json", "mcp_servers.json")
     private val NEW_NAME_RE = Regex("^myai_(auto|manual)_\\d{8}_\\d{6}(\\(\\d+\\))?\\.zip$")
     private val NEW_NAME_TIME_RE = Regex("^myai_(?:auto|manual)_(\\d{8})_(\\d{6})")

@@ -30,7 +30,27 @@ class DocBinary private constructor(
         val fontName: String? = null,
         val imageMaxHeight: Double? = null,
         val imageBitmap: Bitmap? = null,
-        val imageWidth: Float? = null
+        val imageWidth: Float? = null,
+        val underline: Boolean = false
+    )
+
+    /** 段落制表位。[align] 0=左 1=中 2=右；[leader] 0=无 1=点 2=连字符 3=下划线。 */
+    class TabStop(val posTwips: Int, val align: Int, val leader: Int)
+
+    /** DOCX 浮动文本框：相对锚点段落定位，不占正文流高度。单位 pt。 */
+    class TextBox(
+        val paragraphs: List<Para>,
+        val offsetXPt: Float,
+        val offsetYPt: Float,
+        val widthPt: Float,
+        val heightPt: Float,
+        val padLeftPt: Float,
+        val padRightPt: Float,
+        val padTopPt: Float,
+        val padBottomPt: Float,
+        val anchorTop: Boolean = true,
+        val borderW: Float = 0f,
+        val borderColor: Int? = null
     )
 
     /**
@@ -45,7 +65,19 @@ class DocBinary private constructor(
         /** 表格列边界（twip，累计 x），来自 PAPX 的 sprmTDefTable；空=没拿到。 */
         val tcCenters: IntArray = IntArray(0),
         val inTable: Boolean = false,
-        val pageBreakBefore: Boolean = false
+        val pageBreakBefore: Boolean = false,
+        /** 行距倍数（auto）；0 表示沿用旧版默认。 */
+        val lineSpacingMult: Float = 0f,
+        /** 固定行高（pt）；>0 时优先于倍数（exact 或已对齐文档网格）。 */
+        val lineHeightPt: Float = 0f,
+        /** 段落标记字号（pt）；空段落靠它撑高度。 */
+        val defaultSize: Double = 0.0,
+        val tabs: List<TabStop> = emptyList(),
+        /** 页眉页脚下边框（来自 pBdr/bottom）。 */
+        val borderBottomPt: Float = 0f,
+        val borderBottomColor: Int? = null,
+        /** 本段锚定的浮动文本框（绘制完本段首行后叠加，不影响流式高度）。 */
+        val textBoxes: List<TextBox> = emptyList()
     )
 
     fun html(maxPages: Int = 200, leadingText: String? = null): DocHtml.Out {

@@ -14,8 +14,10 @@ import android.text.TextPaint
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
+import android.text.style.LineHeightSpan
 import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
+import android.text.style.UnderlineSpan
 import org.w3c.dom.Element
 import java.util.IdentityHashMap
 import kotlin.math.max
@@ -87,7 +89,8 @@ object DocxTableRenderer {
         numbering: DocxCanvasRenderer.Numbering,
         counters: MutableMap<String, IntArray>,
         notes: MutableList<String>,
-        contentWidthPt: Float
+        contentWidthPt: Float,
+        styles: DocxStyleSheet = DocxStyleSheet.empty()
     ): PreparedTable {
         val tblPr = table.child("tblPr")
         val tableMar = tblPr?.child("tblCellMar")
@@ -117,7 +120,7 @@ object DocxTableRenderer {
                     else -> 2
                 }
                 val paras = tc.children("p").flatMap {
-                    DocxCanvasRenderer.parseParagraph(it, rels, pkg, numbering, counters, notes, false)
+                    DocxCanvasRenderer.parseParagraph(it, rels, pkg, numbering, counters, notes, false, styles)
                 }
                 val fill = tcPr?.child("shd")?.attr("fill")?.takeIf { it.length == 6 }?.let {
                     runCatching { it.toLong(16).toInt() or 0xFF000000.toInt() }.getOrNull()
@@ -195,9 +198,10 @@ object DocxTableRenderer {
         counters: MutableMap<String, IntArray>,
         notes: MutableList<String>,
         contentWidthPt: Float,
-        maxHeightPt: Float
+        maxHeightPt: Float,
+        styles: DocxStyleSheet = DocxStyleSheet.empty()
     ): List<Image> {
-        val prepared = prepare(table, rels, pkg, numbering, counters, notes, contentWidthPt)
+        val prepared = prepare(table, rels, pkg, numbering, counters, notes, contentWidthPt, styles)
         val out = ArrayList<Image>()
         renderEach(prepared, maxHeightPt, DEFAULT_PX_PER_PT) {
             out.add(it)
@@ -506,6 +510,7 @@ object DocxTableRenderer {
         val width = ((widthPt - cell.marginLeftPt - cell.marginRightPt) * pxPerPt).toInt().coerceAtLeast(20)
         for (p in cell.paras) {
             val ss = SpannableStringBuilder()
+            var maxSize = p.defaultSize.takeIf { it > 0.0 } ?: 11.0
             for (s in p.spans) {
                 if (s.image != null || s.imageBitmap != null) {
                     val bmp = decodeCellImage(s, width, (700f * pxPerPt).toInt(), pxPerPt, bitmaps)
@@ -517,31 +522,83 @@ object DocxTableRenderer {
                 if (s.text.isEmpty()) continue
                 val start = ss.length
                 ss.append(s.text)
+                maxSize = max(maxSize, s.size)
                 ss.setSpan(AbsoluteSizeSpan((s.size * pxPerPt).toInt().coerceAtLeast(8), true), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (s.bold || s.italic) {
-                    ss.setSpan(StyleSpan((if (s.bold) Typeface.BOLD else 0) or (if (s.italic) Typeface.ITALIC else 0)), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val style = (if (s.bold) Typeface.BOLD else 0) or (if (s.italic) Typeface.ITALIC else 0)
+                val family = s.fontName?.takeIf { it.isNotBlank() }
+                if (family != null) {
+                    if (style != 0) {
+                        ss.setSpan(FontFamilyStyleSpan(family, style), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    } else {
+                        ss.setSpan(TypefaceSpan(family), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                } else if (style != 0) {
+                    ss.setSpan(StyleSpan(style), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 s.color?.let { ss.setSpan(ForegroundColorSpan(it or 0xFF000000.toInt()), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
-                s.fontName?.takeIf { it.isNotBlank() }?.let { ss.setSpan(TypefaceSpan(it), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                if (s.underline) {
+                    ss.setSpan(UnderlineSpan(), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
             }
-            if (ss.isEmpty()) ss.append(" ")
+            if (ss.isEmpty()) {
+                val start = ss.length
+                val ds = (p.defaultSize.takeIf { it > 0.0 } ?: 11.0).coerceAtLeast(8.0)
+                maxSize = max(maxSize, ds)
+                ss.append(" ")
+                ss.setSpan(AbsoluteSizeSpan((ds * pxPerPt).toInt().coerceAtLeast(8), true), start, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             val align = when (p.jc) {
                 1 -> Layout.Alignment.ALIGN_CENTER
                 2 -> Layout.Alignment.ALIGN_OPPOSITE
                 else -> Layout.Alignment.ALIGN_NORMAL
             }
-            val layout = StaticLayout.Builder.obtain(
+            val desiredLinePx = (p.lineHeightPt.takeIf { it > 0f }?.times(pxPerPt)
+                ?: ((maxSize * 1.15 * (if (p.lineSpacingMult > 0f) p.lineSpacingMult else 1.15f)).toFloat() * pxPerPt))
+                .toInt().coerceAtLeast(8)
+            if (p.spans.none { it.image != null || it.imageBitmap != null }) {
+                ss.setSpan(FixedCellLineHeightSpan(desiredLinePx), 0, ss.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            val builder = StaticLayout.Builder.obtain(
                 ss, 0, ss.length,
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     isSubpixelText = true
-                    textSize = 11f * pxPerPt
+                    textSize = maxSize.toFloat() * pxPerPt
                     color = Color.BLACK
                 },
                 width
-            ).setAlignment(align).setLineSpacing(0f, 1.15f).build()
+            ).setAlignment(align)
+            if (p.spans.any { it.image != null || it.imageBitmap != null }) {
+                builder.setLineSpacing(0f, 1.15f)
+            } else {
+                builder.setLineSpacing(0f, 1f).setIncludePad(false)
+                if (p.jc == 3) builder.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+            }
+            val layout = builder.build()
             out.add(CellParagraph(layout, p.before * TWIP_TO_PT * pxPerPt, p.after * TWIP_TO_PT * pxPerPt))
         }
         return CellLayouts(out, bitmaps)
+    }
+
+    private class FixedCellLineHeightSpan(private val height: Int) : LineHeightSpan {
+        override fun chooseHeight(
+            text: CharSequence?, start: Int, end: Int, spanstartv: Int, lineHeight: Int,
+            fm: Paint.FontMetricsInt
+        ) {
+            if (height <= 0) return
+            val have = fm.descent - fm.ascent
+            if (have > 0) {
+                val ratio = height.toFloat() / have
+                fm.ascent = (fm.ascent * ratio).toInt()
+                fm.descent = fm.ascent + height
+                fm.top = fm.ascent
+                fm.bottom = fm.descent
+            } else {
+                fm.ascent = -height
+                fm.descent = 0
+                fm.top = -height
+                fm.bottom = 0
+            }
+        }
     }
 
     private fun decodeCellImage(

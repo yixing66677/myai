@@ -91,6 +91,17 @@ class SkillsActivity : AppCompatActivity() {
         "browser" -> "默认引擎：" + arrayOf("必应", "百度", "搜狗")[Store.config.browserEngine.coerceIn(0, 2)]
         "subagent" -> "深度 ${Store.config.subagentMaxDepth} · 并发 ${Store.config.subagentConcurrency} · 任务≤${Store.config.subagentMaxTasks} · " +
             (if (Store.config.subagentAllowModelChoice) "可指定模型" else "沿用主模型")
+        "ask_model2" -> {
+            val key = Store.config.selectedModel2
+            val cut = key.indexOf('\n')
+            val name = if (cut >= 0) key.substring(0, cut) else key
+            val id = if (cut >= 0) key.substring(cut + 1) else ""
+            val m2 = if (key.isEmpty()) null else Store.models.firstOrNull {
+                it.displayName == name && it.modelId == id
+            }
+            if (m2 == null) "未选择模型2 · 请先在聊天页顶部选择模型2"
+            else "询问模型2「${m2.label()}」· 只取正文，不返回思考"
+        }
         "adb" -> if (AdbManager.isConnected) AdbManager.statusText() else "未连接 · 长按去配对"
         "image_scramble" -> "分块 1×1 ~ 64×64 任意格数 · 结果存私有目录"
         "map" -> if (Store.config.mapApiKey.isBlank()) "未填 API Key · 去「全局设置 → 地图」填写"
@@ -98,6 +109,7 @@ class SkillsActivity : AppCompatActivity() {
         "map_pro" -> if (Store.config.mapApiKey.isBlank()) "未填 API Key · 去「全局设置 → 地图」填写"
             else "腾讯位置服务 · 详细版 21 个工具（给大模型用，与上面共用同一个 Key）"
         "ask_user" -> "单选 / 多选 / 自定义回答 · 超时 ${Store.config.askUserTimeoutSec} 秒"
+        "artifact" -> "保存 / 列表 / 读取 / 搜索 / 按行编辑 · 共 5 个工具"
         "calculator" -> "无参数"
         "open_app" -> "无参数"
         else -> ""
@@ -116,6 +128,16 @@ class SkillsActivity : AppCompatActivity() {
             "subagent" -> editSubagent()
             "adb" -> editAdb()
             "ask_user" -> editAskUser()
+            "ask_model2" -> androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("问模型2问题")
+                .setMessage(
+                    "开启后，模型1可以调用 ask_model2 工具，把一个问题交给当前选中的「模型2」独立回答；模型2返回正文后，模型1再结合结果继续回答你。\n\n" +
+                        "· 提问对象使用聊天页顶部当前选择的「模型2」；没选模型2时会提示未配置。\n" +
+                        "· 模型2保留自己的思考设置，不会关闭思考能力；只是思考过程（reasoning）不会返回给模型1，只把最终正文放进 result。\n" +
+                        "· 模型2看不到当前对话历史，也没有工具，不能联网、看图或生成图片/视频；模型1需要把完整背景写进问题。\n" +
+                        "· 适合让模型2独立解题、复核答案、提供第二意见或起草文本；每次调用都会额外消耗一次模型2的 token。"
+                )
+                .setPositiveButton("知道了", null).show()
             "image_scramble" -> androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle("图片混淆还原")
                 .setMessage(
@@ -144,6 +166,15 @@ class SkillsActivity : AppCompatActivity() {
                         "定位：说“我的位置/附近”时，有定位权限就用手机定位；没授权也能用，会退到网络 IP 定位（只精确到城市，坐标是当地政府位置）。" +
                         "定位权限可以在「全局设置 → 地图」保存 API Key 时允许，或去系统设置里给本应用开启。\n\n" +
                         "API Key：到 lbs.qq.com（腾讯位置服务）控制台创建 Key，并在 Key 设置里勾选「WebServiceAPI」。没配 Key 时调用会直接提示去配置。"
+                )
+                .setPositiveButton("知道了", null).show()
+            "artifact" -> androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("对话产物")
+                .setMessage(
+                    "让模型把 txt、html、js、ts、json、css、md、py、java、sh、csv、yaml 等文本保存为「对话产物」，并支持列出、读取、搜索、按行修改。\n\n" +
+                        "开启时会给模型下发 5 个工具定义（按应用估算约 1780 token），并把可识别的文本附件自动导入为对话产物：超过 20 万字符的附件只给模型看开头 30 行，其余用产物工具按需读。\n\n" +
+                        "关闭后这 5 个定义完全不发送，调用也会被拦截；文本附件不再自动导入对话产物，消息里也不再提示使用 artifact_list / artifact_read / artifact_edit；超大文本不受 20 万字符限制，会整篇发送，由模型上下文窗口检查兜底。\n\n" +
+                        "已有产物仍可在主页「对话产物」里查看。"
                 )
                 .setPositiveButton("知道了", null).show()
             "map_pro" -> androidx.appcompat.app.AlertDialog.Builder(this)

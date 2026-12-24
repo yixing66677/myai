@@ -1513,7 +1513,7 @@ class MainActivity : AppCompatActivity() {
         // 会直接 artifact_edit 按行改，而不是拿整篇另存成「xxx (2).html」。
         val artifactConvNow = currentSession?.id.orEmpty()
         val attArtifacts = HashMap<String, com.example.myai.data.Artifacts.Artifact?>()
-        if (artifactConvNow.isNotBlank()) {
+        if (artifactConvNow.isNotBlank() && com.example.myai.net.Skills.isEnabled("artifact")) {
             for (att in pending) {
                 if (att.isImage || att.pageImages.isNotEmpty()) continue
                 if (att.fileName.startsWith(QUOTE_PREFIX) || att.fileName.startsWith(CONTEXT_PREFIX)) continue
@@ -1555,13 +1555,12 @@ class MainActivity : AppCompatActivity() {
                         "\n这份文件同时是「对话产物」id=${art.id}（叫「${art.name}」，${art.lines} 行）。" +
                             "改它请用 artifact_edit 按行改（先 artifact_read 拿行号），不要用 artifact_save 另存一份新文件。"
                     } else ""
-                    // 超大文本附件（十万行代码之类）：整篇塞进对话会把上下文撑爆，模型也读不完。
-                    // 文件已经会同步成「对话产物」，这里只给开头几十行 + 让模型用 find/read/edit 按需取。
-                    if (text.length > inlineLimit() && model.supportsTools) {
+                    // 超大文本附件（十万行代码之类）：只有确实已导入成「对话产物」、拿到 id 时才走 30 行分支；
+                    // 没导入（浏览器/终端附件或导入失败）或关闭了「对话产物」时，整篇发送，避免模型只看 30 行还读不到产物。
+                    if (art != null && text.length > inlineLimit() && model.supportsTools) {
                         val head = text.lineSequence().take(30).joinToString("\n")
                         sb.append("\n【文件：${att.fileName}】共 ${text.count { it == '\n' } + 1} 行 / ${text.length} 字，太大，没有整篇放进对话。")
-                        sb.append("\n这份文件已自动保存为「对话产物」：")
-                        if (art != null) sb.append("id=${art.id}（「${art.name}」），") else sb.append("先用 artifact_list 找到它拿 id，")
+                        sb.append("\n这份文件已自动保存为「对话产物」：id=${art.id}（「${art.name}」），")
                         sb.append("用 artifact_find 搜关键词拿行号、artifact_read（around=行号，up/down 自定）读附近确认上下文，")
                         sb.append("最后 artifact_edit 按行改；不要用 artifact_save 整篇重写。开头 30 行如下，仅供参考：\n")
                         sb.append(head).append("\n【文件结束】")
@@ -1687,7 +1686,7 @@ class MainActivity : AppCompatActivity() {
             // 用户附加的文本文件同步进本对话的「对话产物」（副本）：模型能直接按行改，列表里也能预览/导出。
             // 原文件不动，真要改原文件还是点气泡下方的「写回原文件」。
             val artifactConv = currentSession?.id.orEmpty()
-            if (artifactConv.isNotBlank()) {
+            if (artifactConv.isNotBlank() && com.example.myai.net.Skills.isEnabled("artifact")) {
                 val imports = pending.filter { att ->
                     !att.isImage && !att.isAudio && att.pageImages.isEmpty() &&
                         att.extractedText?.isNotBlank() == true &&
@@ -3100,10 +3099,11 @@ class MainActivity : AppCompatActivity() {
                     for (p in a.pageImages) attach += imgTok(p.base64)
                     for (p in a.inlineImages) attach += imgTok(p.base64)
                 }
-                // 超大文本附件的正文不进对话（发送时换成了开头 30 行的提示），估算也只算那一小段
+                // 只有已导入「对话产物」且会走 30 行分支的超大文本附件才按那一小段估算；否则按整篇估算
                 val attText = a.extractedText
                 if (!a.isImage && attText != null && attText.length > inlineLimit() &&
-                    model1?.supportsTools == true
+                    model1?.supportsTools == true &&
+                    attachmentWouldBecomeArtifact(a, attText, currentSession?.id)
                 ) {
                     attach += Tokens.estimate(attText.take(1600))
                 } else {
@@ -3308,9 +3308,11 @@ class MainActivity : AppCompatActivity() {
             .append("独立成行的公式用 \$\$…\$\$ 包裹（如 \$\$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\$\$）。")
             .append("App 会把 \$ / \$\$ 包裹的内容排版成标准公式显示，未包裹的裸公式不会排版；定界符内侧可以有空格（\$ x^2 \$ 也能排版）。")
             .append("最终数值答案直接写数字即可，不必用 \\boxed{…} 包裹。")
-            .append("\n【计算器】需要计算时调用 calculator 工具，把整条算式写进 expression 参数，例如 expression=\"comb(137,2)\"、expression=\"solve_quadratic(1,-137,91)\"、expression=\"divisors(2026)\"；")
-            .append("comb/divisors/solve_quadratic/sum_arithmetic_sequence 等只是 expression 里的函数名，不是工具，绝不能调用成名为 comb 的工具。")
-            .append("\n【工具参数】调用工具时，所有参数必须放进工具调用的 arguments JSON；不要把参数写成 <parameter=...>，也不要在正文里重复写函数/工具标签。")
+        if (com.example.myai.net.Skills.isEnabled("calculator")) {
+            append("\n【计算器】需要计算时调用 calculator 工具，把整条算式写进 expression 参数，例如 expression=\"comb(137,2)\"、expression=\"solve_quadratic(1,-137,91)\"、expression=\"divisors(2026)\"；")
+                .append("comb/divisors/solve_quadratic/sum_arithmetic_sequence 等只是 expression 里的函数名，不是工具，绝不能调用成名为 comb 的工具。")
+        }
+        append("\n【工具参数】调用工具时，所有参数必须放进工具调用的 arguments JSON；不要把参数写成 <parameter=...>，也不要在正文里重复写函数/工具标签。")
         if (Store.mcpServers.any { it.enabled && it.url.isNotBlank() }) {
             append("\n【MCP 工具】名字以 mcp_ 开头的工具来自用户接入的外部 MCP 服务器（例如查官方文档、查第三方库最新用法）。")
                 .append("参数键名必须严格照该工具给出的 schema 写，不要翻译成中文键名，也不要少键或多键；工具返回的 output 就是唯一依据，不要另行编造内容。")
@@ -4303,13 +4305,30 @@ class MainActivity : AppCompatActivity() {
 
         /** 长期记忆附件的文件名前缀；正文是向量召回拼成的记忆块，只挂本轮发送副本，界面按 🧠 chip 显示。 */
         const val MEMORY_PREFIX = "长期记忆·"
-        /** 超过这个字符数的文本附件不整篇进对话，改走「对话产物 + 按行取数」。 */
+        /** 开启「对话产物」且已成功导入产物时，文本附件超过这个字符数才只给开头 30 行并走产物按行取数。 */
         const val LARGE_ATTACH_CHARS = 200_000
 
-        /** 文本附件整篇进对话的阈值：高级设置可调，默认 [LARGE_ATTACH_CHARS]。 */
+        /** 文本附件整篇进对话的阈值：高级设置可调，默认 [LARGE_ATTACH_CHARS]；仅开启「对话产物」时生效。 */
         fun inlineLimit(): Int = runCatching {
             Store.config.attachInlineChars.coerceIn(1_000, 20_000_000)
         }.getOrDefault(LARGE_ATTACH_CHARS)
+
+        /**
+         * 该附件是否会在自动导入时成功拿到「对话产物」id（与发送时的导入条件保持一致，供 token 估算用）。
+         * 关闭「对话产物」、文件类型不支持、正文为空或超过单个产物字符上限时都会返回 false。
+         */
+        fun attachmentWouldBecomeArtifact(a: Attachment, text: String?, convId: String?): Boolean {
+            if (convId.isNullOrBlank() || text.isNullOrBlank()) return false
+            if (!com.example.myai.net.Skills.isEnabled("artifact")) return false
+            if (a.isImage || a.isAudio || a.pageImages.isNotEmpty()) return false
+            if (a.fileName.startsWith(QUOTE_PREFIX) || a.fileName.startsWith(CONTEXT_PREFIX) ||
+                a.fileName.startsWith(MEMORY_PREFIX)) return false
+            if (!com.example.myai.data.Artifacts.isTextFileName(a.fileName)) return false
+            val max = runCatching {
+                Store.config.artifactMaxChars.coerceIn(10_000, 200_000_000)
+            }.getOrDefault(20_000_000)
+            return text.length <= max
+        }
 
         /** 知识库附件的前缀；勾选的知识每轮都挂一条，界面按 📚 chip 显示，正文同样只存 .md、发送时读盘。 */
         const val KNOWLEDGE_PREFIX = "知识库·"
